@@ -1,0 +1,2082 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Huddle</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;700;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --paper: #e9eef1; --panel: #f6f9fa; --ink: #15283c; --muted: #5d7080; --line: #b9c6d0;
+    --accent: #0e8f86; --accent-ink: #ffffff; --leader: #b97a00; --error: #b3261e; --radius: 6px;
+    --doing: #b97a00; --doing-bg: #fff3d6; --done-bg: #d6efec;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body { font-family: "Schibsted Grotesk", system-ui, -apple-system, "Segoe UI", sans-serif; background: var(--paper); color: var(--ink); font-size: 16px; line-height: 1.5; }
+  body::before { content: ""; position: fixed; inset: 0; z-index: -1; background-image: linear-gradient(var(--line) 1px, transparent 1px), linear-gradient(90deg, var(--line) 1px, transparent 1px); background-size: 32px 32px; opacity: .35; }
+  button, input, select, textarea { font: inherit; color: inherit; }
+  :focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+  .hidden { display: none !important; }
+  input[type=text], input[type=date], select, textarea { width: 100%; padding: 10px 12px; background: var(--panel); border: 1.5px solid var(--line); border-radius: var(--radius); }
+  textarea { resize: vertical; min-height: 64px; }
+  input:focus, select:focus, textarea:focus { border-color: var(--accent); outline: none; box-shadow: 0 0 0 3px rgba(14,143,134,.25); }
+  input:disabled, select:disabled { background: #e3eaee; color: var(--ink); opacity: 1; }
+  label, legend { display: block; font-weight: 500; margin-bottom: 6px; padding: 0; }
+  h2, h3 { margin: 0; }
+  .btn { cursor: pointer; padding: 10px 16px; border-radius: var(--radius); border: 1.5px solid var(--ink); background: var(--ink); color: var(--panel); font-weight: 700; }
+  .btn:hover { background: #0d1c2c; }
+  .btn:disabled { opacity: .5; cursor: default; }
+  .btn.accent { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+  .btn.accent:hover { background: #0b7971; }
+  .btn.ghost { background: transparent; color: var(--ink); }
+  .btn.ghost:hover { background: rgba(21,40,60,.08); }
+  .btn.danger { background: transparent; color: var(--error); border-color: var(--error); }
+  .btn.danger:hover { background: rgba(179,38,30,.08); }
+  .btn.small { padding: 5px 10px; font-size: .9rem; }
+
+  /* Lobby */
+  #lobby { min-height: 100%; display: grid; place-items: center; padding: 24px; }
+  .lobby-wrap { width: min(920px, 100%); }
+  h1 { font-size: clamp(2.6rem, 8vw, 4.6rem); line-height: 1; font-weight: 800; letter-spacing: -0.03em; margin: 0 0 8px; }
+  .lede { color: var(--muted); margin: 0 0 28px; max-width: 46ch; }
+  .name-field { margin-bottom: 20px; max-width: 320px; }
+  .choices { display: grid; grid-template-columns: 1.15fr 1fr; gap: 16px; align-items: start; }
+  .choice { background: var(--panel); border: 1.5px solid var(--ink); border-radius: var(--radius); padding: 20px; display: flex; flex-direction: column; gap: 12px; }
+  .choice h2 { font-size: 1.25rem; }
+  .choice p { margin: 0; color: var(--muted); font-size: .95rem; }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  #code-input { text-transform: uppercase; letter-spacing: .25em; font-weight: 700; }
+  .error { color: var(--error); min-height: 1.5em; margin: 16px 0 0; font-weight: 500; }
+  .error a { color: var(--error); font-weight: 700; }
+  details.adv { margin-top: 16px; color: var(--muted); max-width: 420px; }
+  details.adv summary { cursor: pointer; }
+  details.adv div { margin-top: 8px; }
+
+  /* Room shell */
+  #room { height: 100%; display: grid; grid-template-rows: auto minmax(0, 1fr); }
+  .topbar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 10px 20px; background: var(--ink); color: var(--panel); }
+  .topbar h2 { font-size: 1.1rem; flex: 1; min-width: 140px; }
+  .code-chip { display: flex; align-items: center; gap: 10px; background: var(--panel); color: var(--ink); border-radius: var(--radius); padding: 4px 6px 4px 12px; }
+  .code-chip strong { letter-spacing: .2em; font-size: 1.05rem; }
+  .code-chip button { cursor: pointer; border: 0; border-radius: 4px; background: var(--accent); color: var(--accent-ink); padding: 5px 10px; font-weight: 700; }
+  .top-btn { background: transparent; border: 1.5px solid var(--line); color: var(--panel); border-radius: var(--radius); padding: 6px 12px; cursor: pointer; }
+  .top-btn:hover { background: rgba(255,255,255,.1); }
+  .room-body { display: grid; grid-template-columns: 210px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); min-height: 0; }
+  nav { background: var(--panel); border-right: 1.5px solid var(--ink); padding: 12px; display: flex; flex-direction: column; gap: 4px; overflow-y: auto; }
+  .nav-btn { cursor: pointer; text-align: left; background: transparent; border: 1.5px solid transparent; border-radius: var(--radius); padding: 9px 12px; font-weight: 500; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .nav-btn:hover { background: rgba(21,40,60,.07); }
+  .nav-btn.active { background: var(--ink); color: var(--panel); font-weight: 700; }
+  .badge { background: var(--accent); color: #fff; border-radius: 10px; font-size: .75rem; padding: 1px 7px; font-weight: 700; }
+  .nav-note { margin-top: auto; font-size: .8rem; color: var(--muted); padding: 8px 12px 0; }
+  .content { min-height: 0; min-width: 0; overflow: hidden; }
+  .sec { height: 100%; overflow: auto; padding: 20px; }
+  .sec-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; }
+  .sec-head h2 { font-size: 1.4rem; }
+  .sec-head p { margin: 2px 0 0; color: var(--muted); }
+  .none { color: var(--muted); font-size: .9rem; }
+  .empty { color: var(--muted); background: var(--panel); border: 1.5px dashed var(--line); border-radius: var(--radius); padding: 24px; }
+  .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--line); flex: none; display: inline-block; }
+  .dot.on { background: var(--accent); }
+  .tag { font-size: .75rem; font-weight: 700; color: var(--leader); border: 1.5px solid var(--leader); border-radius: 4px; padding: 0 5px; }
+
+  /* Tasks */
+  .board { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; align-items: start; }
+  .col { background: var(--panel); border: 1.5px solid var(--line); border-radius: var(--radius); padding: 12px; min-height: 120px; }
+  .col h3 { font-size: 1rem; margin-bottom: 10px; display: flex; justify-content: space-between; }
+  .col h3 span { color: var(--muted); font-weight: 400; }
+  .cards { display: grid; gap: 8px; }
+  .card { text-align: left; width: 100%; cursor: pointer; background: #fff; border: 1.5px solid var(--line); border-left: 5px solid var(--muted); border-radius: var(--radius); padding: 10px 12px; display: grid; gap: 2px; }
+  .card:hover { border-color: var(--ink); }
+  .card.doing { border-left-color: var(--doing); }
+  .card.done { border-left-color: var(--accent); }
+  .card .ttl { font-weight: 700; overflow-wrap: anywhere; }
+  .card .meta { font-size: .85rem; color: var(--muted); }
+  .card .meta.late { color: var(--error); font-weight: 700; }
+  .card .meta.wait { color: var(--leader); font-weight: 500; }
+
+  /* Map */
+  .graph-scroll { overflow: auto; background: var(--panel); border: 1.5px solid var(--ink); border-radius: var(--radius); }
+  .graph-scroll svg { display: block; }
+  .edge { fill: none; stroke: #5d7080; stroke-width: 1.8; }
+  .node { cursor: pointer; }
+  .node rect { stroke-width: 2; }
+  .node.todo rect { fill: var(--panel); stroke: var(--muted); }
+  .node.doing rect { fill: var(--doing-bg); stroke: var(--doing); }
+  .node.done rect { fill: var(--done-bg); stroke: var(--accent); }
+  .node.blocked rect { stroke-dasharray: 6 4; }
+  .node:focus { outline: none; }
+  .node:focus rect, .node:hover rect { stroke-width: 4; }
+  .node text { fill: var(--ink); font-size: 14px; font-weight: 700; font-family: inherit; }
+  .node .sub { font-size: 12px; font-weight: 400; fill: var(--muted); }
+  .legend { display: flex; gap: 18px; flex-wrap: wrap; margin-top: 12px; color: var(--muted); font-size: .9rem; }
+  .legend i { display: inline-block; width: 14px; height: 14px; border: 2px solid; border-radius: 3px; vertical-align: -2px; margin-right: 6px; }
+
+  /* Inbox + chat */
+  #sec-inbox { padding: 0; display: grid; grid-template-rows: auto minmax(0, 1fr); overflow: hidden; }
+  .subtabs { display: flex; gap: 8px; padding: 14px 20px; border-bottom: 1.5px solid var(--line); align-items: center; flex-wrap: wrap; }
+  .subtabs button.on { background: var(--ink); color: var(--panel); }
+  .subtabs .spacer { flex: 1; }
+  .notes { overflow: auto; padding: 16px 20px; display: grid; gap: 8px; align-content: start; }
+  .note { text-align: left; background: #fff; border: 1.5px solid var(--line); border-radius: var(--radius); padding: 10px 12px; cursor: default; display: grid; gap: 2px; }
+  .note.link { cursor: pointer; }
+  .note.link:hover { border-color: var(--ink); }
+  .note.unread { border-color: var(--accent); background: #effaf8; }
+  .note .when { font-size: .8rem; color: var(--muted); }
+  #inbox-chat { display: grid; grid-template-rows: minmax(0, 1fr) auto; min-height: 0; overflow: hidden; }
+  .messages { overflow-y: auto; padding: 20px; display: flex; flex-direction: column; gap: 10px; }
+  .msg { max-width: min(560px, 90%); background: var(--panel); border: 1.5px solid var(--line); border-radius: var(--radius); padding: 8px 12px; }
+  .msg.mine { align-self: flex-end; background: var(--done-bg); border-color: var(--accent); }
+  .msg .who { font-size: .85rem; font-weight: 700; color: var(--muted); }
+  .msg.mine .who { color: #0b6d66; }
+  .msg .txt { overflow-wrap: anywhere; white-space: pre-wrap; }
+  .msg .tm { font-size: .75rem; color: var(--muted); margin-left: 6px; font-weight: 400; }
+  .sys { align-self: center; color: var(--muted); font-size: .9rem; text-align: center; }
+  .composer { display: flex; gap: 10px; padding: 14px 20px; border-top: 1.5px solid var(--ink); background: var(--panel); }
+  .composer input { flex: 1; }
+
+  /* Teammates */
+  .people { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 16px; }
+  .person { background: var(--panel); border: 1.5px solid var(--line); border-radius: var(--radius); padding: 14px; display: grid; gap: 10px; align-content: start; }
+  .person .top { display: flex; align-items: center; gap: 8px; }
+  .person .nm { font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .person .stat { color: var(--muted); font-size: .9rem; }
+  .person .acts { display: flex; gap: 8px; flex-wrap: wrap; }
+  .person .rolebox label { font-size: .85rem; color: var(--muted); font-weight: 400; margin-bottom: 3px; }
+
+  /* Performance */
+  .table-wrap { overflow: auto; background: var(--panel); border: 1.5px solid var(--ink); border-radius: var(--radius); }
+  table { border-collapse: collapse; width: 100%; min-width: 760px; }
+  th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+  th { font-size: .85rem; color: var(--muted); font-weight: 500; }
+  tr:last-child td { border-bottom: 0; }
+  td.num { font-variant-numeric: tabular-nums; }
+  .bad { color: var(--error); font-weight: 700; }
+
+  /* Dashboard */
+  .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 12px; margin-bottom: 16px; }
+  .tile { background: var(--panel); border: 1.5px solid var(--ink); border-radius: var(--radius); padding: 12px 14px; }
+  .tile b { display: block; font-size: 1.9rem; line-height: 1.1; font-weight: 800; }
+  .tile span { color: var(--muted); font-size: .9rem; }
+  .tile.warn b { color: var(--error); }
+  .progress { height: 16px; background: #fff; border: 1.5px solid var(--ink); border-radius: 8px; overflow: hidden; margin-bottom: 6px; }
+  .progress i { display: block; height: 100%; background: var(--accent); }
+  .box { background: var(--panel); border: 1.5px solid var(--line); border-radius: var(--radius); padding: 14px; margin-bottom: 16px; }
+  .box h3 { font-size: 1.05rem; margin-bottom: 10px; }
+  .box ul { margin: 0; padding-left: 20px; display: grid; gap: 6px; }
+  .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; }
+  .grid2 .box { margin-bottom: 0; }
+  .bars { display: grid; gap: 10px; }
+  .bar-row .lab { display: flex; justify-content: space-between; gap: 8px; font-size: .9rem; margin-bottom: 3px; }
+  .bar-row .lab span:last-child { color: var(--muted); }
+  .bar { height: 12px; background: #fff; border: 1.5px solid var(--line); border-radius: 6px; overflow: hidden; display: flex; }
+  .bar .d { background: var(--accent); }
+  .bar .o { background: #e0a626; }
+  .linklist { display: grid; gap: 6px; }
+  .linkitem { text-align: left; background: #fff; border: 1.5px solid var(--line); border-radius: var(--radius); padding: 7px 10px; cursor: pointer; display: grid; }
+  .linkitem:hover { border-color: var(--ink); }
+  .linkitem small { color: var(--muted); }
+
+  /* AI */
+  #sec-ai { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; gap: 12px; overflow: hidden; }
+  .chips { display: flex; gap: 8px; flex-wrap: wrap; }
+  .notice { background: var(--doing-bg); border: 1.5px solid var(--doing); border-radius: var(--radius); padding: 10px 12px; font-size: .92rem; }
+  .ai-log { overflow: auto; display: grid; gap: 10px; align-content: start; padding: 2px; }
+  .bubble { max-width: min(640px, 100%); border: 1.5px solid var(--line); border-radius: var(--radius); padding: 10px 12px; background: var(--panel); white-space: pre-wrap; overflow-wrap: anywhere; }
+  .bubble.you { justify-self: end; background: var(--done-bg); border-color: var(--accent); }
+  .bubble.ai.err { border-color: var(--error); }
+  .sugs { display: grid; gap: 8px; margin-top: 10px; white-space: normal; }
+  .sug { background: #fff; border: 1.5px solid var(--line); border-radius: var(--radius); padding: 8px 10px; display: grid; gap: 4px; }
+  .sug small { color: var(--muted); }
+  .ai-form { display: flex; gap: 10px; }
+  .ai-form input { flex: 1; }
+
+  /* Dialogs */
+  dialog { border: 1.5px solid var(--ink); border-radius: var(--radius); padding: 0; background: var(--panel); color: var(--ink); width: min(540px, 94vw); }
+  dialog::backdrop { background: rgba(21,40,60,.5); }
+  .dlg { padding: 20px; display: grid; gap: 14px; }
+  .dlg h2 { font-size: 1.3rem; }
+  .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
+  .deps { display: grid; gap: 6px; max-height: 150px; overflow: auto; border: 1.5px solid var(--line); border-radius: var(--radius); padding: 8px 10px; background: #fff; }
+  .deps label { display: flex; gap: 8px; align-items: center; margin: 0; font-weight: 400; }
+  .deps input { width: auto; }
+  .dlg-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .spacer { flex: 1; }
+  .bigcode { font-size: 2.6rem; font-weight: 800; letter-spacing: .3em; text-align: center; background: #fff; border: 1.5px solid var(--ink); border-radius: var(--radius); padding: 10px 0 10px .3em; }
+  .toast { position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%); background: var(--error); color: #fff; padding: 8px 14px; border-radius: var(--radius); font-weight: 500; z-index: 50; max-width: 90vw; text-align: center; }
+
+  @media (max-width: 800px) {
+    .choices, .two { grid-template-columns: 1fr; }
+    .room-body { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
+    nav { flex-direction: row; overflow-x: auto; border-right: 0; border-bottom: 1.5px solid var(--ink); padding: 8px; }
+    .nav-btn { white-space: nowrap; }
+    .nav-note { display: none; }
+    .board { grid-template-columns: 1fr; }
+    .sec { padding: 14px; }
+  }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+
+  /* v3 additions */
+  :root { --review: #2f6fa8; --review-bg: #e2eef9; }
+  .agree { margin-top: 16px; }
+  .agree label { display: flex; gap: 10px; align-items: flex-start; font-weight: 400; margin: 0; max-width: 560px; }
+  .agree input { width: 20px; height: 20px; margin-top: 2px; flex: none; accent-color: var(--accent); }
+  .linkbtn { background: none; border: 0; padding: 0; color: var(--accent); font-weight: 700; text-decoration: underline; cursor: pointer; }
+  .legal { max-height: 52vh; overflow: auto; border: 1.5px solid var(--line); border-radius: var(--radius); background: #fff; padding: 12px 14px; font-size: .95rem; }
+  .legal h3 { font-size: 1rem; margin: 14px 0 4px; }
+  .legal h3:first-child { margin-top: 0; }
+  .legal p, .legal ul { margin: 0 0 6px; }
+  .legal ul { padding-left: 20px; }
+  .toolbar { display: grid; grid-template-columns: minmax(160px, 1.4fr) repeat(3, minmax(130px, 1fr)); gap: 10px; margin-bottom: 14px; }
+  .board { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .card { padding: 0; display: block; cursor: default; }
+  .card:hover { border-color: var(--line); }
+  .card.review { border-left-color: var(--review); }
+  .card-main { all: unset; box-sizing: border-box; display: grid; gap: 2px; padding: 10px 12px; cursor: pointer; width: 100%; }
+  .card-main:hover .ttl { text-decoration: underline; }
+  .card-main:focus-visible { outline: 3px solid var(--accent); outline-offset: -3px; }
+  .card-top { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+  .card-top:empty { display: none; }
+  .pri { font-size: .72rem; font-weight: 800; border-radius: 4px; padding: 0 6px; color: #fff; }
+  .pri.urgent { background: var(--error); }
+  .pri.high { background: var(--leader); }
+  .chip { font-size: .75rem; border: 1.5px solid var(--line); border-radius: 10px; padding: 0 8px; color: var(--muted); background: var(--panel); }
+  .card .desc { font-size: .85rem; color: var(--muted); overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: anywhere; }
+  .card .meta.soon { color: var(--leader); font-weight: 700; }
+  .card-acts { display: flex; gap: 6px; flex-wrap: wrap; padding: 0 12px 10px; }
+  .card-acts:empty { display: none; }
+  .node.review rect { fill: var(--review-bg); stroke: var(--review); }
+  .map-tools { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .chk { display: flex; gap: 6px; align-items: center; font-weight: 400; margin: 0; }
+  .chk input { width: 18px; height: 18px; accent-color: var(--accent); }
+  .dep { fill: none; stroke: #3d4f60; stroke-width: 1.6; opacity: .55; }
+  .dim .dep { opacity: .08; }
+  .dim .dep.hl { opacity: 1; stroke-width: 2.6; }
+  .nodeps .dep { display: none; }
+  .branch { fill: none; stroke-linecap: round; }
+  .root rect { fill: var(--ink); }
+  .root text { fill: #fff; font-size: 17px; font-weight: 800; font-family: inherit; }
+  .root .sub { fill: #c9d6e0; font-size: 12px; font-weight: 400; }
+  .part rect { fill-opacity: .16; stroke-width: 2.5; }
+  .part text { fill: var(--ink); font-size: 14px; font-weight: 800; font-family: inherit; }
+  .part .sub { fill: var(--muted); font-size: 12px; font-weight: 400; }
+  .node .pri-t { font-size: 11px; font-weight: 800; text-anchor: end; }
+  .node .pri-t.urgent { fill: var(--error); }
+  .node .pri-t.high { fill: var(--leader); }
+  textarea:disabled { background: #e3eaee; color: var(--ink); opacity: 1; }
+  @media (max-width: 1100px) { .board { grid-template-columns: repeat(2, minmax(0, 1fr)); } .toolbar { grid-template-columns: 1fr 1fr; } }
+  @media (max-width: 800px) { .board { grid-template-columns: 1fr; } .toolbar { grid-template-columns: 1fr; } }
+  .diag { margin: 10px 0 0; padding: 10px 12px; background: #fff; border: 1.5px solid var(--line); border-radius: var(--radius); font: inherit; font-size: .9rem; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .diag.good { border-color: var(--accent); }
+  .diag.bad { border-color: var(--error); }
+
+  /* v5 additions */
+  .saved { margin: 0 0 22px; max-width: 920px; }
+  .saved h2 { font-size: 1.1rem; margin-bottom: 8px; }
+  .saved-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; }
+  .saved-item { background: var(--panel); border: 1.5px solid var(--ink); border-radius: var(--radius); padding: 10px 12px; display: grid; gap: 6px; }
+  .saved-item .nm { font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .saved-item .sub { color: var(--muted); font-size: .85rem; }
+  .saved-item .acts { display: flex; gap: 6px; }
+  .saved-item.current { border-color: var(--accent); }
+  #sec-inbox .subtabs .btn.on { background: var(--ink); color: var(--panel); }
+  #inbox-chat { grid-template-rows: minmax(0, 1fr) auto auto; }
+  .pending { display: flex; gap: 10px; align-items: center; padding: 8px 20px; background: var(--doing-bg); border-top: 1.5px solid var(--line); font-size: .9rem; }
+  .composer .btn { white-space: nowrap; }
+  .dmwrap { display: grid; grid-template-columns: 230px minmax(0, 1fr); min-height: 0; overflow: hidden; }
+  .dm-list { border-right: 1.5px solid var(--line); overflow: auto; padding: 10px; display: grid; gap: 6px; align-content: start; background: var(--panel); }
+  .dm-item { text-align: left; background: #fff; border: 1.5px solid var(--line); border-radius: var(--radius); padding: 8px 10px; cursor: pointer; display: grid; gap: 1px; }
+  .dm-item:hover { border-color: var(--ink); }
+  .dm-item.on { background: var(--ink); color: var(--panel); border-color: var(--ink); }
+  .dm-item .top { display: flex; align-items: center; gap: 6px; }
+  .dm-item .snip { font-size: .8rem; opacity: .75; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .dm-thread { display: grid; grid-template-rows: auto minmax(0, 1fr) auto auto; min-height: 0; }
+  .dm-head { padding: 10px 20px; font-weight: 700; border-bottom: 1.5px solid var(--line); }
+  .filebox { display: grid; gap: 6px; margin-top: 6px; justify-items: start; }
+  .thumb { max-width: 240px; max-height: 180px; border-radius: 6px; border: 1.5px solid var(--line); cursor: pointer; }
+  .vgrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; margin-bottom: 14px; }
+  .vtile { position: relative; background: #0d1c2c; border-radius: var(--radius); overflow: hidden; aspect-ratio: 16 / 10; border: 1.5px solid var(--ink); }
+  .vtile video { width: 100%; height: 100%; object-fit: cover; display: block; background: #0d1c2c; }
+  .vname { position: absolute; left: 8px; bottom: 8px; background: rgba(13,28,44,.8); color: #fff; font-size: .85rem; padding: 2px 8px; border-radius: 4px; }
+  .controls { display: flex; gap: 8px; flex-wrap: wrap; }
+  .live { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: #1fb26a; box-shadow: 0 0 0 3px rgba(31,178,106,.25); }
+  .map-bar { display: flex; gap: 10px; align-items: center; justify-content: space-between; flex-wrap: wrap; margin-bottom: 10px; min-height: 34px; }
+  .map-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+  .node, .part, .idea { touch-action: none; cursor: grab; }
+  .part rect, .node rect, .idea rect { transition: none; }
+  .sel rect { stroke-width: 5 !important; }
+  .idea rect { fill: #fff8d6; stroke: #c9a227; stroke-width: 2; }
+  .idea text { fill: var(--ink); font-size: 13px; font-weight: 700; font-family: inherit; }
+  .idea .sub { font-size: 11px; font-weight: 400; fill: var(--muted); }
+  .branch.ideaedge { stroke-dasharray: 4 4; }
+  @media (max-width: 800px) {
+    .dmwrap { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
+    .dm-list { border-right: 0; border-bottom: 1.5px solid var(--line); display: flex; overflow-x: auto; }
+    .dm-item { min-width: 150px; }
+  }
+  .graph-scroll svg { user-select: none; -webkit-user-select: none; }
+</style>
+</head>
+<body>
+
+<section id="lobby">
+  <div class="lobby-wrap">
+    <h1>Huddle</h1>
+    <p class="lede">A shared space where your team talks, splits up the work, and sees the project take shape.</p>
+    <section class="saved hidden" id="saved-wrap">
+      <h2>Your rooms</h2>
+      <div class="saved-list" id="saved-rooms"></div>
+    </section>
+    <div class="name-field">
+      <label for="name-input">Your name</label>
+      <input type="text" id="name-input" maxlength="24" autocomplete="nickname">
+    </div>
+    <div class="choices">
+      <div class="choice">
+        <h2>Start a room</h2>
+        <p>You become the leader: you control roles, tasks and what counts as done.</p>
+        <div><label for="room-name-input">Room name</label><input type="text" id="room-name-input" maxlength="40" placeholder="Optional"></div>
+        <div class="two">
+          <div><label for="type-input">Project type</label>
+            <select id="type-input">
+              <option>Student project</option><option>Game jam / hackathon</option>
+              <option>Freelance crew</option><option>Club / community</option><option>Other</option>
+            </select>
+          </div>
+          <div><label for="deadline-input">Final deadline</label><input type="date" id="deadline-input"></div>
+        </div>
+        <div><label for="desc-input">What are you building?</label><textarea id="desc-input" maxlength="300" placeholder="Optional, one or two lines"></textarea></div>
+        <button class="btn accent" id="create-btn">Create room</button>
+      </div>
+      <div class="choice">
+        <h2>Join a room</h2>
+        <p>Enter the 6-character code your leader gave you, or open the invite link.</p>
+        <div><label for="code-input">Room code</label><input type="text" id="code-input" maxlength="6" autocomplete="off" spellcheck="false"></div>
+        <button class="btn" id="join-btn">Join room</button>
+      </div>
+    </div>
+    <div class="agree">
+      <label><input type="checkbox" id="agree-box"><span>I have read and agree to the <button type="button" class="linkbtn" id="agree-link">User Agreement</button>.</span></label>
+    </div>
+    <p class="error" id="lobby-error" role="alert"></p>
+    <details class="adv" id="adv">
+      <summary>Server address (only if you are joining from another computer)</summary>
+      <div><label for="server-input">Address shown in the server window, for example 192.168.1.20:3000</label><input type="text" id="server-input" placeholder="localhost:3000" autocomplete="off"></div>
+    </details>
+  </div>
+</section>
+
+<section id="room" class="hidden">
+  <header class="topbar">
+    <h2 id="room-title"></h2>
+    <div class="code-chip"><span>Code</span><strong id="room-code"></strong><button id="copy-btn">Copy</button></div>
+    <button class="top-btn" id="rooms-btn">Rooms</button>
+    <button class="top-btn" id="invite-btn">Copy invite link</button>
+    <button class="top-btn" id="leave-btn">Exit room</button>
+  </header>
+  <div class="room-body">
+    <nav aria-label="Room sections">
+      <button class="nav-btn" data-sec="tasks">Tasks</button>
+      <button class="nav-btn" data-sec="map">Project map</button>
+      <button class="nav-btn" data-sec="inbox">Inbox <span id="inbox-badge" class="badge hidden"></span></button>
+      <button class="nav-btn" data-sec="meet">Meeting <span id="meet-dot" class="live hidden" title="A meeting is in progress"></span></button>
+      <button class="nav-btn" data-sec="team">Teammates and roles</button>
+      <button class="nav-btn hidden" id="nav-perf" data-sec="perf">Performance</button>
+      <button class="nav-btn" data-sec="dash">Dashboard analysis</button>
+      <button class="nav-btn" data-sec="ai">AI assistant</button>
+      <div class="nav-note" id="nav-note"></div>
+    </nav>
+    <div class="content">
+
+      <section class="sec hidden" id="sec-tasks">
+        <div class="sec-head">
+          <div><h2>Tasks</h2><p id="tasks-hint"></p></div>
+          <button class="btn accent" id="new-task-btn">New task</button>
+        </div>
+        <div class="toolbar">
+          <input type="text" id="task-search" placeholder="Search tasks" aria-label="Search tasks" autocomplete="off">
+          <select id="task-filter" aria-label="Show">
+            <option value="all">All tasks</option><option value="mine">My tasks</option><option value="review">Needs review</option>
+            <option value="overdue">Overdue</option><option value="unassigned">Unassigned</option><option value="priority">High priority</option>
+          </select>
+          <select id="task-part" aria-label="Project part"></select>
+          <select id="task-sort" aria-label="Sort by">
+            <option value="priority">Sort: priority</option><option value="deadline">Sort: deadline</option><option value="newest">Sort: newest</option>
+          </select>
+        </div>
+        <div class="board">
+          <div class="col"><h3>To do <span id="cnt-todo"></span></h3><div class="cards" id="col-todo"></div></div>
+          <div class="col"><h3>In progress <span id="cnt-doing"></span></h3><div class="cards" id="col-doing"></div></div>
+          <div class="col"><h3>In review <span id="cnt-review"></span></h3><div class="cards" id="col-review"></div></div>
+          <div class="col"><h3>Done <span id="cnt-done"></span></h3><div class="cards" id="col-done"></div></div>
+        </div>
+      </section>
+
+      <section class="sec hidden" id="sec-map">
+        <div class="sec-head">
+          <div><h2>Project map</h2><p>A mind map of the project. Drag nodes to move them. Select a node to add, rename or remove things. Grey arrows point to the tasks that need one first.</p></div>
+          <div class="map-tools">
+            <label class="chk"><input type="checkbox" id="map-deps" checked> Show dependencies</label>
+            <button class="btn small ghost" id="map-out" type="button">Smaller</button>
+            <button class="btn small ghost" id="map-in" type="button">Bigger</button>
+            <button class="btn small ghost" id="map-fit" type="button">Fit</button>
+          </div>
+        </div>
+        <div class="map-bar"><span id="map-sel" class="none"></span><div class="map-actions" id="map-actions"></div></div>
+        <div id="graph-empty" class="empty">The map is empty. The leader can add a part or a task, and anyone can add an idea.</div>
+        <div id="graph-scroll" class="graph-scroll hidden"><div id="graph"></div></div>
+        <div class="legend">
+          <span><i style="border-color:#5d7080;background:#f6f9fa"></i>To do</span>
+          <span><i style="border-color:#b97a00;background:#fff3d6"></i>In progress</span>
+          <span><i style="border-color:#2f6fa8;background:#e2eef9"></i>In review</span>
+          <span><i style="border-color:#0e8f86;background:#d6efec"></i>Done</span>
+          <span><i style="border-color:#c9a227;background:#fff8d6"></i>Idea</span>
+          <span><i style="border-color:#5d7080;border-style:dashed;background:#f6f9fa"></i>Waiting on another task</span>
+        </div>
+      </section>
+
+      <section class="sec hidden" id="sec-inbox">
+        <div class="subtabs">
+          <button class="btn small ghost" id="sub-notes">For you <span id="notes-badge" class="badge hidden"></span></button>
+          <button class="btn small ghost" id="sub-chat">Team chat <span id="chat-badge" class="badge hidden"></span></button>
+          <button class="btn small ghost" id="sub-dm">Private <span id="dm-badge" class="badge hidden"></span></button>
+          <span class="spacer"></span>
+          <button class="btn small ghost hidden" id="read-all">Mark all read</button>
+        </div>
+        <div class="notes hidden" id="notes"></div>
+        <div id="inbox-chat">
+          <div class="messages" id="messages" aria-live="polite"></div>
+          <div class="pending hidden" id="chat-pending"></div>
+          <form class="composer" id="composer">
+            <button type="button" class="btn ghost" id="chat-attach">Attach</button>
+            <input type="file" id="chat-file" class="hidden">
+            <input type="text" id="chat-input" maxlength="1000" placeholder="Message your team" autocomplete="off" aria-label="Message">
+            <button class="btn accent" type="submit" id="chat-send">Send</button>
+          </form>
+        </div>
+        <div class="dmwrap hidden" id="inbox-dm">
+          <div class="dm-list" id="dm-list"></div>
+          <div class="dm-thread">
+            <div class="dm-head" id="dm-head">Choose someone to message privately</div>
+            <div class="messages" id="dm-messages" aria-live="polite"></div>
+            <div class="pending hidden" id="dm-pending"></div>
+            <form class="composer hidden" id="dm-form">
+              <button type="button" class="btn ghost" id="dm-attach">Attach</button>
+              <input type="file" id="dm-file" class="hidden">
+              <input type="text" id="dm-input" maxlength="1000" placeholder="Private message" autocomplete="off" aria-label="Private message">
+              <button class="btn accent" type="submit" id="dm-send">Send</button>
+            </form>
+          </div>
+        </div>
+      </section>
+
+      <section class="sec hidden" id="sec-meet">
+        <div class="sec-head"><div><h2>Meeting</h2><p>Voice and video calls with your team, straight from the browser. Up to 6 people.</p></div></div>
+        <div class="notice hidden" id="meet-note" style="margin-bottom:14px">Calls need a secure page. Open Huddle at http://localhost:3000 on the computer running the server, or use the online https version. Other devices on your Wi-Fi cannot use their camera over a plain http address.</div>
+        <div class="box" id="meet-lobby">
+          <h3 id="meet-status">No meeting right now</h3>
+          <p class="none" id="meet-people" style="margin:0 0 12px"></p>
+          <button class="btn accent" id="meet-join" type="button">Start meeting</button>
+        </div>
+        <div class="hidden" id="meet-call">
+          <div class="vgrid" id="meet-grid"></div>
+          <div class="controls">
+            <button class="btn ghost" id="meet-mic" type="button">Mute</button>
+            <button class="btn ghost" id="meet-cam" type="button">Camera off</button>
+            <button class="btn ghost" id="meet-share" type="button">Share screen</button>
+            <button class="btn danger" id="meet-leave" type="button">Leave meeting</button>
+          </div>
+        </div>
+      </section>
+
+      <section class="sec hidden" id="sec-team">
+        <div class="sec-head"><div><h2>Teammates and roles</h2><p id="team-hint"></p></div></div>
+        <div class="people" id="people"></div>
+        <datalist id="role-options">
+          <option value="Designer"></option><option value="Developer"></option><option value="Writer"></option>
+          <option value="Tester"></option><option value="Researcher"></option><option value="Client"></option>
+        </datalist>
+      </section>
+
+      <section class="sec hidden" id="sec-perf">
+        <div class="sec-head"><div><h2>Performance</h2><p>Only you, the leader, can see this page.</p></div></div>
+        <div class="table-wrap"><table id="perf-table"></table></div>
+        <p class="none" style="margin-top:10px">On time compares the day a task was marked done with its deadline. Avg days counts from when work started to when it was marked done.</p>
+      </section>
+
+      <section class="sec hidden" id="sec-dash">
+        <div class="sec-head"><div><h2 id="dash-title">Dashboard analysis</h2><p id="dash-sub"></p></div></div>
+        <div id="dash"></div>
+      </section>
+
+      <section class="sec hidden" id="sec-ai">
+        <div>
+          <div class="sec-head" style="margin-bottom:10px"><div><h2>AI assistant</h2><p>Ask about your project. It reads your tasks, people and recent chat.</p></div></div>
+          <div class="notice hidden" id="ai-notice"></div>
+          <div class="box hidden" id="ai-setup" style="margin:10px 0 0">
+            <h3>AI setup</h3>
+            <p class="none" style="margin:0 0 8px">Only shown on the computer that runs the server. Your key is saved in the .env file and never sent to other people.</p>
+            <div class="ai-form">
+              <input type="password" id="ai-key-input" placeholder="Paste your Google API key" autocomplete="off" aria-label="Google API key">
+              <button class="btn accent" type="button" id="ai-key-save">Save and test</button>
+              <button class="btn ghost" type="button" id="ai-check">Check connection</button>
+            </div>
+            <pre id="ai-diag" class="diag hidden"></pre>
+          </div>
+          <div class="chips" id="ai-chips" style="margin-top:10px">
+            <button class="btn small ghost" data-q="status">Project status</button>
+            <button class="btn small ghost" data-q="bottlenecks">Find bottlenecks</button>
+            <button class="btn small ghost" data-q="next">What should we do next?</button>
+            <button class="btn small ghost" data-q="workload">Who is overloaded?</button>
+            <button class="btn small accent hidden" id="suggest-btn">Suggest new tasks</button>
+          </div>
+        </div>
+        <div class="ai-log" id="ai-log"></div>
+        <form class="ai-form" id="ai-form">
+          <input type="text" id="ai-input" maxlength="500" placeholder="Ask anything about the project" autocomplete="off" aria-label="Ask the AI assistant">
+          <button class="btn accent" type="submit" id="ai-send">Ask</button>
+        </form>
+      </section>
+
+    </div>
+  </div>
+</section>
+
+<dialog id="rooms-dialog" aria-labelledby="rooms-title">
+  <div class="dlg">
+    <h2 id="rooms-title">Your rooms</h2>
+    <p style="margin:0;color:var(--muted)">Rooms you created or joined on this device. Pick one to re-enter it as the same person.</p>
+    <div class="saved-list" id="rooms-list" style="grid-template-columns:1fr"></div>
+    <div class="dlg-actions">
+      <button type="button" class="btn ghost" id="rooms-new">Create or join another room</button>
+      <span class="spacer"></span>
+      <button type="button" class="btn accent" id="rooms-close">Close</button>
+    </div>
+  </div>
+</dialog>
+
+<dialog id="text-dialog" aria-labelledby="text-title">
+  <form id="text-form" class="dlg">
+    <h2 id="text-title"></h2>
+    <div><label for="text-input" id="text-label"></label><input type="text" id="text-input" maxlength="60" autocomplete="off"></div>
+    <div class="dlg-actions">
+      <span class="spacer"></span>
+      <button type="button" class="btn ghost" id="text-cancel">Cancel</button>
+      <button type="submit" class="btn accent" id="text-ok">OK</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="agree-dialog" aria-labelledby="agree-title">
+  <div class="dlg">
+    <h2 id="agree-title">Huddle User Agreement</h2>
+    <p style="margin:0;color:var(--muted)">Version 1.1 &middot; December 2026</p>
+    <div class="legal" tabindex="0">
+      <h3>1. What Huddle is</h3>
+      <p>Huddle is a shared workspace where small teams chat, plan tasks and track a project. It is run by whoever hosts the server (the "host"), not by a large online service.</p>
+      <h3>2. Rooms and leaders</h3>
+      <p>The person who creates a room is its leader for as long as the room exists. The leader controls roles, tasks and who is in the room, and can see team performance figures (tasks finished, deadlines met, messages sent and when each person was last active). Members can change the progress of tasks assigned to them, but only the leader can mark a task done.</p>
+      <h3>3. Your responsibilities</h3>
+      <ul>
+        <li>Do not post anything illegal, harassing, hateful, or that you have no right to share.</li>
+        <li>Do not try to break into rooms, overload the server or interfere with other people's use of it.</li>
+        <li>Keep room codes private: anyone who has a code can join that room.</li>
+      </ul>
+      <h3>3a. Your name</h3>
+      <p>You can use any name your teammates will recognise. Do not pretend to be someone else.</p>
+      <h3>4. What is stored</h3>
+      <p>Names, roles, messages, tasks, notes, deadlines, mind map contents, uploaded files and activity details are stored on the host's computer or server. Team chat, tasks and the map are visible to everyone in the room. Private messages and files sent privately are visible only to the two people involved, but they are stored on the host's server, so the host may be able to read them. Nothing is end-to-end encrypted. Leaving a room does not erase what you already shared.</p>
+      <h3>5. AI assistant</h3>
+      <p>If the host switches the AI assistant on, using it sends project information (task titles, notes, names, roles and recent chat messages) to Google's Gemini service to produce an answer. AI answers can be wrong, so check anything important yourself. Do not put secrets or sensitive personal data in a room if you are not comfortable with this.</p>
+      <h3>5a. Files and calls</h3>
+      <p>Files you upload must be ones you have the right to share. Files are limited in size and rooms have a storage limit. Calls go directly between participants (peer-to-peer) and are not recorded by Huddle; to connect, your browser may contact public STUN servers such as Google's, and the people in a call can see your network address. You choose whether to turn on your microphone, camera or screen.</p>
+      <h3>6. Removal</h3>
+      <p>The leader can remove members, and the host can delete rooms or data at any time without notice. You can leave any room whenever you like.</p>
+      <h3>7. No guarantee</h3>
+      <p>Huddle is provided "as is". It may contain bugs or go offline, and data can be lost, so keep your own copy of anything important. To the extent the law allows, the host and the people who built Huddle are not responsible for losses from using it.</p>
+      <h3>8. Changes</h3>
+      <p>This agreement may change. If it does, you will be asked to accept the new version.</p>
+      <p style="margin-top:12px"><b>By ticking the box you confirm that you have read and agree to this agreement.</b></p>
+    </div>
+    <div class="dlg-actions">
+      <span class="spacer"></span>
+      <button type="button" class="btn ghost" id="agree-close">Close</button>
+      <button type="button" class="btn accent" id="agree-accept">I agree</button>
+    </div>
+  </div>
+</dialog>
+
+<dialog id="task-dialog" aria-labelledby="dlg-title">
+  <form id="task-form" class="dlg">
+    <h2 id="dlg-title"></h2>
+    <div><label for="f-title">Title</label><input type="text" id="f-title" maxlength="80" required></div>
+    <div><label for="f-desc">Notes</label><textarea id="f-desc" maxlength="400" placeholder="What needs to be done?"></textarea></div>
+    <div class="row2">
+      <div><label for="f-assignee">Assigned to</label><select id="f-assignee"></select></div>
+      <div><label for="f-part">Project part</label><input type="text" id="f-part" maxlength="24" list="part-options" placeholder="e.g. Design" autocomplete="off"><datalist id="part-options"></datalist></div>
+    </div>
+    <div class="row2">
+      <div><label for="f-priority">Priority</label>
+        <select id="f-priority"><option value="low">Low</option><option value="normal">Normal</option><option value="high">High</option><option value="urgent">Urgent</option></select>
+      </div>
+      <div><label for="f-deadline">Deadline</label><input type="date" id="f-deadline"></div>
+    </div>
+    <div id="f-status-wrap"><label for="f-status">Status</label><select id="f-status"></select></div>
+    <p class="none hidden" id="f-status-note" style="margin:0"></p>
+    <fieldset><legend>Needs these tasks first</legend><div class="deps" id="f-deps"></div></fieldset>
+    <div class="dlg-actions">
+      <button type="button" class="btn danger" id="f-delete">Delete</button>
+      <span class="spacer"></span>
+      <button type="button" class="btn ghost" id="f-cancel">Close</button>
+      <button type="submit" class="btn accent" id="f-save">Save</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="created-dialog" aria-labelledby="created-title">
+  <div class="dlg">
+    <h2 id="created-title">Your room is ready</h2>
+    <p style="margin:0;color:var(--muted)">Share this code with your team. They enter it on the home page to join.</p>
+    <div class="bigcode" id="created-code"></div>
+    <div class="dlg-actions">
+      <button type="button" class="btn ghost" id="created-copy">Copy code</button>
+      <button type="button" class="btn ghost" id="created-link">Copy invite link</button>
+      <span class="spacer"></span>
+      <button type="button" class="btn accent" id="created-close">Enter room</button>
+    </div>
+  </div>
+</dialog>
+
+<script>
+(() => {
+  'use strict';
+  const $ = id => document.getElementById(id);
+  const SS = window.sessionStorage;
+
+  // Each browser tab is its own person (so you can test with two tabs).
+  let clientId = SS.getItem('tr_clientId');
+  if (!clientId) {
+    clientId = (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : String(Math.random()).slice(2) + Date.now();
+    SS.setItem('tr_clientId', clientId);
+  }
+
+  let ws = null, room = null, you = clientId, lan = [], serverHost = '', isLocal = false;
+  let wantReconnect = false, rejoining = false, justCreated = false;
+  let section = 'tasks', inboxTab = 'chat', editingId = null;
+  let inbox = [], perf = null, chatUnread = 0, lastTeamSig = null;
+  let aiLog = [], aiPending = false, aiReq = 0, aiTimer = null;
+  const STATUS = { todo: 'To do', doing: 'In progress', review: 'In review', done: 'Done' };
+  const AGREEMENT_VERSION = '1.1';
+
+  $('name-input').value = localStorage.getItem('tr_name') || '';
+  $('server-input').value = localStorage.getItem('tr_server') || '';
+  if (location.protocol !== 'file:') $('adv').classList.add('hidden');
+  const joinParam = new URLSearchParams(location.search).get('join');
+  if (joinParam) $('code-input').value = joinParam.toUpperCase().slice(0, 6);
+
+  // ---------- helpers ----------
+  function el(tag, props, ...kids) {
+    const e = document.createElement(tag);
+    for (const k in (props || {})) {
+      const v = props[k];
+      if (k === 'class') e.className = v;
+      else if (k === 'text') e.textContent = v;
+      else if (k.slice(0, 2) === 'on') e[k] = v;
+      else e.setAttribute(k, v);
+    }
+    kids.forEach(c => { if (c) e.append(c); });
+    return e;
+  }
+  const taskById = id => room.tasks.find(t => t.id === id);
+  const memberName = id => { const m = room.members.find(x => x.id === id); return m ? m.name : 'Unassigned'; };
+  const isLeader = () => !!room && you === room.leaderId;
+  const waitingOn = t => t.deps.filter(id => { const d = taskById(id); return d && d.status !== 'done'; }).length;
+  function todayStr() {
+    const d = new Date();
+    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  }
+  function ago(ts) {
+    if (!ts) return 'Never';
+    const s = Math.round((Date.now() - ts) / 1000);
+    if (s < 60) return 'Just now';
+    if (s < 3600) return Math.round(s / 60) + ' min ago';
+    if (s < 86400) return Math.round(s / 3600) + ' h ago';
+    return Math.round(s / 86400) + ' d ago';
+  }
+  function send(o) {
+    if (ws && ws.readyState === 1) ws.send(JSON.stringify(o));
+    else showToast('Not connected to the server.', 3000);
+  }
+  let toastEl = null, toastTimer = null;
+  function showToast(text, ms) {
+    if (!toastEl) { toastEl = el('div', { class: 'toast', role: 'alert' }); document.body.append(toastEl); }
+    toastEl.textContent = text;
+    clearTimeout(toastTimer);
+    if (ms) toastTimer = setTimeout(hideToast, ms);
+  }
+  function hideToast() { clearTimeout(toastTimer); if (toastEl) { toastEl.remove(); toastEl = null; } }
+  function setLobbyError(text, linkUrl) {
+    const box = $('lobby-error');
+    box.textContent = text;
+    if (linkUrl) box.append(' ', el('a', { href: linkUrl, text: linkUrl }));
+  }
+  function copyText(text, btn, label) {
+    const done = () => { if (!btn) return; btn.textContent = 'Copied'; setTimeout(() => { btn.textContent = label; }, 1200); };
+    if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(text).then(done, () => fallbackCopy(text, done));
+    else fallbackCopy(text, done);
+  }
+  function fallbackCopy(text, done) {
+    const ta = el('textarea', { style: 'position:fixed;opacity:0' }); ta.value = text;
+    document.body.append(ta); ta.select();
+    try { document.execCommand('copy'); done(); } catch (e) { window.prompt('Copy this:', text); }
+    ta.remove();
+  }
+  function inviteLink() {
+    let base = location.origin;
+    const local = location.protocol === 'file:' || ['localhost', '127.0.0.1'].includes(location.hostname);
+    if (local) base = lan[0] || ('http://' + (serverHost || 'localhost:3000'));
+    return base + '/?join=' + room.code;
+  }
+
+  // ---------- connection ----------
+  const joinMsg = code => ({
+    type: 'join', code, name: SS.getItem('tr_sname'), clientId, agreed: localStorage.getItem('tr_agree') || undefined,
+    leaderKey: localStorage.getItem('tr_lk_' + code) || undefined
+  });
+  function hostCandidates() {
+    if (location.protocol !== 'file:') return [location.host];
+    const list = [];
+    const saved = localStorage.getItem('tr_server');
+    if (saved) list.push(saved);
+    for (let p = 3000; p <= 3005; p++) list.push('localhost:' + p);
+    return [...new Set(list)];
+  }
+  function connect(first) {
+    if (ws) { ws.onclose = null; try { ws.close(); } catch (e) {} }
+    rejoining = first.type === 'join' && !!room;
+    const hosts = hostCandidates();
+    const proto = location.protocol === 'https:' ? 'wss' : 'ws';
+    tryHost(0);
+    function tryHost(i) {
+      if (i >= hosts.length) {
+        if (room) scheduleReconnect();
+        else setLobbyError("Can't reach the server. Start it with start-server.bat and keep its window open, then try again.");
+        return;
+      }
+      const sock = new WebSocket(proto + '://' + hosts[i]);
+      ws = sock;
+      let opened = false;
+      const next = () => { if (sock !== ws) return; try { sock.onclose = null; sock.close(); } catch (e) {} tryHost(i + 1); };
+      const timer = setTimeout(() => { if (!opened) next(); }, 2500);
+      sock.onopen = () => { opened = true; clearTimeout(timer); serverHost = hosts[i]; sock.send(JSON.stringify(first)); };
+      sock.onerror = () => {};
+      sock.onmessage = e => handle(JSON.parse(e.data));
+      sock.onclose = () => {
+        clearTimeout(timer);
+        if (sock !== ws) return;
+        if (!opened) { tryHost(i + 1); return; }
+        if (wantReconnect && room) scheduleReconnect();
+      };
+    }
+  }
+  function scheduleReconnect() {
+    showToast('Connection lost. Reconnecting...');
+    setTimeout(() => { if (wantReconnect && room) connect(joinMsg(room.code)); }, 1500);
+  }
+
+  function handle(m) {
+    switch (m.type) {
+      case 'error':
+        if (call && !call.joined) leaveCall(false);
+        if (rejoining && room) goLobby(m.message);
+        else if (room) showToast(m.message, 4000);
+        else { setLobbyError(m.message); SS.removeItem('tr_lastRoom'); }
+        break;
+      case 'removed':
+        goLobby('The leader removed you from that room.');
+        break;
+      case 'joined':
+        rejoining = false;
+        room = m.room; you = m.you; lan = m.lan || []; isLocal = !!m.local; wantReconnect = true; lastTeamSig = null;
+        if (call) leaveCall(false);
+        rememberRoom();
+        if (m.leaderKey) localStorage.setItem('tr_lk_' + room.code, m.leaderKey);
+        SS.setItem('tr_lastRoom', room.code);
+        hideToast();
+        showRoom();
+        break;
+      case 'room':
+        room = m.room;
+        if (!drag) localPos = {};
+        rememberRoom();
+        renderAll();
+        break;
+      case 'dms':
+        dms = m.messages || []; dmSeen = m.seen || {};
+        renderDMs(); updateBadges();
+        break;
+      case 'dm': {
+        dms.push(m.message);
+        const other = m.message.from === you ? m.message.to : m.message.from;
+        renderDMs();
+        if (m.message.from !== you && !(section === 'inbox' && inboxTab === 'dm' && dmPeer === other)) updateBadges();
+        break;
+      }
+      case 'dmSeen':
+        dmSeen = m.seen || {};
+        renderDMs(); updateBadges();
+        break;
+      case 'meetPeers':
+        if (call) { call.joined = true; m.peers.forEach(id => callPeer(id)); }
+        break;
+      case 'meetSignal':
+        onSignal(m.from, m.data);
+        break;
+      case 'inbox':
+        inbox = m.inbox || [];
+        renderInbox(); updateBadges();
+        break;
+      case 'perf':
+        perf = m.perf;
+        renderPerf();
+        break;
+      case 'message':
+        if (!room) return;
+        room.messages.push(m.message);
+        appendMessage(m.message, true);
+        if (!m.message.system && m.message.from !== you && !(section === 'inbox' && inboxTab === 'chat')) { chatUnread++; updateBadges(); }
+        break;
+      case 'aiDiag':
+        showDiag(m);
+        break;
+      case 'ai':
+        aiPending = false; clearTimeout(aiTimer);
+        aiLog.push({ who: 'ai', text: m.text, ok: m.ok !== false, suggestions: m.suggestions });
+        renderAI();
+        break;
+    }
+  }
+
+  function goLobby(message) {
+    wantReconnect = false;
+    SS.removeItem('tr_lastRoom');
+    if (ws) { ws.onclose = null; try { ws.close(); } catch (e) {} }
+    leaveCall(true);
+    room = null; inbox = []; perf = null; chatUnread = 0; aiLog = []; aiPending = false; mapFitted = false; partsSig = null;
+    dms = []; dmSeen = {}; dmPeer = null; selectedKey = null; localPos = {};
+    updateBadges(); renderSavedRooms();
+    $('room').classList.add('hidden');
+    $('lobby').classList.remove('hidden');
+    setLobbyError(message || '');
+  }
+
+  // ---------- lobby ----------
+  $('agree-box').checked = localStorage.getItem('tr_agree') === AGREEMENT_VERSION;
+  $('agree-link').onclick = () => $('agree-dialog').showModal();
+  $('agree-close').onclick = () => $('agree-dialog').close();
+  $('agree-accept').onclick = () => { $('agree-box').checked = true; $('agree-dialog').close(); setLobbyError(''); };
+  function getName() {
+    const name = $('name-input').value.trim();
+    if (!name) { setLobbyError('Enter your name first.'); $('name-input').focus(); return null; }
+    if (!$('agree-box').checked) { setLobbyError('Please tick the box to accept the User Agreement.'); $('agree-box').focus(); return null; }
+    localStorage.setItem('tr_agree', AGREEMENT_VERSION);
+    localStorage.setItem('tr_name', name);
+    SS.setItem('tr_sname', name);
+    const srv = $('server-input').value.trim().replace(/^https?:\/\//, '').replace(/\/$/, '');
+    if (srv) localStorage.setItem('tr_server', srv); else localStorage.removeItem('tr_server');
+    setLobbyError('');
+    return name;
+  }
+  $('create-btn').onclick = () => {
+    const name = getName(); if (!name) return;
+    justCreated = true;
+    connect({ type: 'create', name, clientId, agreed: AGREEMENT_VERSION, roomName: $('room-name-input').value, projectType: $('type-input').value,
+      description: $('desc-input').value, deadline: $('deadline-input').value || null });
+  };
+  $('join-btn').onclick = () => {
+    const name = getName(); if (!name) return;
+    const code = $('code-input').value.trim().toUpperCase();
+    if (!code) { setLobbyError('Enter a room code.'); $('code-input').focus(); return; }
+    justCreated = false;
+    connect(joinMsg(code));
+  };
+  $('code-input').addEventListener('keydown', e => { if (e.key === 'Enter') $('join-btn').click(); });
+  $('name-input').addEventListener('keydown', e => { if (e.key === 'Enter') ($('code-input').value.trim() ? $('join-btn') : $('create-btn')).click(); });
+  $('leave-btn').onclick = () => goLobby('');
+  $('copy-btn').onclick = () => copyText(room.code, $('copy-btn'), 'Copy');
+  $('invite-btn').onclick = () => copyText(inviteLink(), $('invite-btn'), 'Copy invite link');
+  $('created-copy').onclick = () => copyText(room.code, $('created-copy'), 'Copy code');
+  $('created-link').onclick = () => copyText(inviteLink(), $('created-link'), 'Copy invite link');
+  $('created-close').onclick = () => $('created-dialog').close();
+
+  // ---------- room shell ----------
+  function showRoom() {
+    const wasHidden = $('room').classList.contains('hidden');
+    $('lobby').classList.add('hidden');
+    $('room').classList.remove('hidden');
+    renderAll();
+    renderMessages();
+    if (wasHidden) showSection('tasks');
+    if (justCreated) {
+      justCreated = false;
+      $('created-code').textContent = room.code;
+      $('created-dialog').showModal();
+    }
+  }
+  function renderAll() {
+    $('room-title').textContent = room.name;
+    $('room-code').textContent = room.code;
+    const leader = isLeader();
+    $('nav-perf').classList.toggle('hidden', !leader);
+    $('suggest-btn').classList.toggle('hidden', !leader);
+    $('nav-note').textContent = 'You are ' + (leader ? 'the leader.' : 'a teammate.');
+    if (!leader) { perf = null; if (section === 'perf') showSection('tasks'); }
+    renderTasks(); renderGraph(); renderMapActions(); renderTeam(); renderPerf(); renderDash(); renderAI(); renderMeet(); renderDMs();
+  }
+  function showSection(name) {
+    section = name;
+    ['tasks', 'map', 'inbox', 'meet', 'team', 'perf', 'dash', 'ai'].forEach(n => {
+      $('sec-' + n).classList.toggle('hidden', n !== name);
+    });
+    document.querySelectorAll('.nav-btn').forEach(b => b.classList.toggle('active', b.dataset.sec === name));
+    if (name === 'inbox') showInboxTab(inboxTab);
+    if (name === 'ai') $('ai-input').focus();
+    if (name === 'meet') renderMeet();
+    if (name === 'map' && !mapFitted) { mapFitted = true; fitMap(); }
+    updateBadges();
+  }
+  document.querySelectorAll('.nav-btn').forEach(b => { b.onclick = () => showSection(b.dataset.sec); });
+
+  function updateBadges() {
+    const unreadNotes = inbox.filter(n => !n.read).length;
+    const dmUnread = unreadDMs();
+    const total = unreadNotes + chatUnread + dmUnread;
+    $('inbox-badge').textContent = total;
+    $('inbox-badge').classList.toggle('hidden', total === 0);
+    $('notes-badge').textContent = unreadNotes;
+    $('notes-badge').classList.toggle('hidden', unreadNotes === 0);
+    $('chat-badge').textContent = chatUnread;
+    $('chat-badge').classList.toggle('hidden', chatUnread === 0);
+    $('dm-badge').textContent = dmUnread;
+    $('dm-badge').classList.toggle('hidden', dmUnread === 0);
+    $('read-all').classList.toggle('hidden', inboxTab !== 'notes' || unreadNotes === 0);
+  }
+
+  // ---------- inbox: notifications, team chat, private messages ----------
+  let dms = [], dmSeen = {}, dmPeer = null, busyUpload = false;
+  const pending = { chat: null, dm: null };
+  const MAX_FILE = 8 * 1024 * 1024;
+  const fileBase = () => (location.protocol === 'file:' ? 'http://' + (serverHost || 'localhost:3000') : '');
+  const fmtSize = n => n < 1024 ? n + ' B' : n < 1048576 ? Math.round(n / 1024) + ' KB' : (n / 1048576).toFixed(1) + ' MB';
+  const unreadFrom = peer => dms.filter(m => m.from === peer && m.to === you && m.time > (dmSeen[peer] || 0)).length;
+  function unreadDMs() { return dms.filter(m => m.to === you && m.time > (dmSeen[m.from] || 0)).length; }
+
+  function showInboxTab(tab) {
+    inboxTab = tab;
+    $('notes').classList.toggle('hidden', tab !== 'notes');
+    $('inbox-chat').classList.toggle('hidden', tab !== 'chat');
+    $('inbox-dm').classList.toggle('hidden', tab !== 'dm');
+    $('sub-notes').classList.toggle('on', tab === 'notes');
+    $('sub-chat').classList.toggle('on', tab === 'chat');
+    $('sub-dm').classList.toggle('on', tab === 'dm');
+    if (tab === 'chat') { chatUnread = 0; scrollDown(); $('chat-input').focus(); }
+    if (tab === 'dm') renderDMs();
+    updateBadges();
+  }
+  $('sub-notes').onclick = () => showInboxTab('notes');
+  $('sub-chat').onclick = () => showInboxTab('chat');
+  $('sub-dm').onclick = () => showInboxTab('dm');
+  $('read-all').onclick = () => send({ type: 'readInbox' });
+
+  function renderInbox() {
+    const box = $('notes');
+    box.textContent = '';
+    if (!inbox.length) { box.append(el('div', { class: 'empty', text: 'Nothing for you yet. New tasks, role changes and updates on your work show up here.' })); return; }
+    inbox.forEach(n => {
+      const linked = n.taskId && room && taskById(n.taskId);
+      const item = el(linked ? 'button' : 'div', { class: 'note' + (n.read ? '' : ' unread') + (linked ? ' link' : ''), type: linked ? 'button' : null },
+        el('span', { text: n.text }), el('span', { class: 'when', text: ago(n.time) }));
+      if (linked) item.onclick = () => openTask(n.taskId);
+      box.append(item);
+    });
+  }
+
+  // ----- files -----
+  async function fetchBlob(f) {
+    const r = await fetch(fileBase() + '/files/' + f.id, { headers: { 'X-Client-Id': you } });
+    if (!r.ok) throw new Error('Could not download the file.');
+    return r.blob();
+  }
+  function saveBlob(blob, name) {
+    const a = el('a', { href: URL.createObjectURL(blob), download: name });
+    document.body.append(a); a.click(); a.remove();
+  }
+  function fileNode(f) {
+    const box = el('div', { class: 'filebox' });
+    if (/^image\/(png|jpeg|gif|webp)$/.test(f.mime) && f.size < 4 * 1048576) {
+      const img = el('img', { class: 'thumb', alt: f.name, title: 'Click to download' });
+      box.append(img);
+      fetchBlob(f).then(b => { img.src = URL.createObjectURL(b); img.onclick = () => saveBlob(b, f.name); }).catch(() => img.remove());
+    }
+    box.append(el('button', { class: 'btn small ghost', type: 'button', text: 'Download ' + f.name + ' (' + fmtSize(f.size) + ')',
+      onclick: async () => { try { saveBlob(await fetchBlob(f), f.name); } catch (e) { showToast(e.message, 3000); } } }));
+    return box;
+  }
+  async function uploadFile(file, to) {
+    const res = await fetch(fileBase() + '/upload', { method: 'POST', body: file, headers: {
+      'X-Room': room.code, 'X-Client-Id': you, 'X-File-Name': encodeURIComponent(file.name),
+      'X-File-Type': file.type || 'application/octet-stream', 'X-To': to || '' } });
+    let j = {};
+    try { j = await res.json(); } catch (e) {}
+    if (!res.ok) throw new Error(j.error || 'Upload failed.');
+    return j;
+  }
+  function setPending(kind, file) {
+    pending[kind] = file;
+    const box = $(kind === 'chat' ? 'chat-pending' : 'dm-pending');
+    box.textContent = '';
+    box.classList.toggle('hidden', !file);
+    if (!file) return;
+    box.append(el('span', { text: 'Attached: ' + file.name + ' (' + fmtSize(file.size) + ')' }),
+      el('button', { class: 'btn small ghost', type: 'button', text: 'Remove', onclick: () => setPending(kind, null) }));
+  }
+  function pickFile(kind, input) {
+    const f = input.files && input.files[0];
+    input.value = '';
+    if (!f) return;
+    if (f.size > MAX_FILE) { showToast('That file is bigger than 8 MB.', 4000); return; }
+    if (!f.size) { showToast('That file is empty.', 3000); return; }
+    setPending(kind, f);
+  }
+  async function sendWithFile(kind, text, to) {
+    let fileId;
+    const f = pending[kind];
+    if (f) {
+      busyUpload = true; $('chat-send').disabled = true; $('dm-send').disabled = true;
+      try { fileId = (await uploadFile(f, to)).id; }
+      catch (e) { showToast(e.message, 4000); return false; }
+      finally { busyUpload = false; $('chat-send').disabled = false; $('dm-send').disabled = false; }
+    }
+    if (!text && !fileId) return false;
+    send(kind === 'chat' ? { type: 'chat', text, fileId } : { type: 'dm', to, text, fileId });
+    setPending(kind, null);
+    return true;
+  }
+  $('chat-attach').onclick = () => $('chat-file').click();
+  $('chat-file').onchange = () => pickFile('chat', $('chat-file'));
+  $('dm-attach').onclick = () => $('dm-file').click();
+  $('dm-file').onchange = () => pickFile('dm', $('dm-file'));
+
+  // ----- team chat -----
+  $('composer').onsubmit = async e => {
+    e.preventDefault();
+    if (busyUpload) return;
+    const text = $('chat-input').value.trim();
+    if (await sendWithFile('chat', text, '')) $('chat-input').value = '';
+  };
+  function bubble(m, mine, label) {
+    const who = el('div', { class: 'who', text: label },
+      el('span', { class: 'tm', text: new Date(m.time).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) }));
+    const b = el('div', { class: 'msg' + (mine ? ' mine' : '') }, who);
+    if (m.text) b.append(el('div', { class: 'txt', text: m.text }));
+    if (m.file) b.append(fileNode(m.file));
+    return b;
+  }
+  function renderMessages() {
+    $('messages').textContent = '';
+    room.messages.forEach(m => appendMessage(m, false));
+    scrollDown();
+  }
+  function appendMessage(m, scroll) {
+    const box = $('messages');
+    if (m.system) box.append(el('div', { class: 'sys', text: m.text }));
+    else box.append(bubble(m, m.from === you, m.name));
+    if (scroll) scrollDown();
+  }
+  function scrollDown() { const b = $('messages'); b.scrollTop = b.scrollHeight; }
+
+  // ----- private messages -----
+  function renderDMs() {
+    if (!room) return;
+    const list = $('dm-list');
+    list.textContent = '';
+    const others = room.members.filter(m => m.id !== you);
+    const last = id => { const x = dms.filter(d => d.from === id || d.to === id); return x[x.length - 1]; };
+    others.sort((a, b) => ((last(b.id) || {}).time || 0) - ((last(a.id) || {}).time || 0) || a.name.localeCompare(b.name));
+    if (!others.length) list.append(el('div', { class: 'none', text: 'Nobody else is in the room yet.' }));
+    others.forEach(m => {
+      const l = last(m.id), un = unreadFrom(m.id);
+      const snip = l ? (l.from === you ? 'You: ' : '') + (l.text || (l.file ? 'Sent a file' : '')) : 'No messages yet';
+      const btn = el('button', { class: 'dm-item' + (dmPeer === m.id ? ' on' : ''), type: 'button', 'data-peer': m.id },
+        el('span', { class: 'top' }, el('span', { class: 'dot' + (m.online ? ' on' : '') }), el('b', { text: m.name }),
+          un ? el('span', { class: 'badge', text: un }) : null),
+        el('span', { class: 'snip', text: snip }));
+      btn.onclick = () => { dmPeer = m.id; renderDMs(); $('dm-input').focus(); };
+      list.append(btn);
+    });
+    if (dmPeer && !room.members.some(m => m.id === dmPeer)) dmPeer = null;
+    $('dm-form').classList.toggle('hidden', !dmPeer);
+    const box = $('dm-messages');
+    box.textContent = '';
+    if (!dmPeer) { $('dm-head').textContent = 'Choose someone to message privately'; return; }
+    $('dm-head').textContent = 'Private chat with ' + memberName(dmPeer);
+    const thread = dms.filter(d => (d.from === you && d.to === dmPeer) || (d.from === dmPeer && d.to === you));
+    if (!thread.length) box.append(el('div', { class: 'sys', text: 'Only you and ' + memberName(dmPeer) + ' can see this conversation.' }));
+    thread.forEach(d => box.append(bubble(d, d.from === you, d.from === you ? 'You' : memberName(d.from))));
+    box.scrollTop = box.scrollHeight;
+    if (section === 'inbox' && inboxTab === 'dm' && unreadFrom(dmPeer) > 0) send({ type: 'dmRead', peer: dmPeer });
+  }
+  $('dm-form').onsubmit = async e => {
+    e.preventDefault();
+    if (busyUpload || !dmPeer) return;
+    const text = $('dm-input').value.trim();
+    if (await sendWithFile('dm', text, dmPeer)) $('dm-input').value = '';
+  };
+
+  // ---------- tasks ----------
+  const PRI = { urgent: 0, high: 1, normal: 2, low: 3 };
+  const PRI_LABEL = { urgent: 'Urgent', high: 'High', normal: 'Normal', low: 'Low' };
+  let partsSig = null;
+  const daysUntil = d => Math.round((new Date(d + 'T00:00:00') - new Date(todayStr() + 'T00:00:00')) / 86400000);
+  const allParts = () => [...new Set([...((room.map && room.map.parts) || []), ...room.tasks.map(t => t.part)].filter(Boolean))];
+
+  function dueChip(t) {
+    if (!t.deadline) return null;
+    if (t.status === 'done') return el('span', { class: 'meta', text: 'Due ' + t.deadline });
+    const d = daysUntil(t.deadline);
+    if (d < 0) return el('span', { class: 'meta late', text: 'Overdue by ' + (-d) + (d === -1 ? ' day' : ' days') });
+    if (d === 0) return el('span', { class: 'meta soon', text: 'Due today' });
+    if (d === 1) return el('span', { class: 'meta soon', text: 'Due tomorrow' });
+    return el('span', { class: 'meta', text: 'Due ' + t.deadline });
+  }
+  function visibleTasks() {
+    const q = $('task-search').value.trim().toLowerCase();
+    const f = $('task-filter').value, part = $('task-part').value, today = todayStr();
+    const list = room.tasks.filter(t => {
+      if (q && !(t.title + ' ' + (t.description || '') + ' ' + memberName(t.assigneeId) + ' ' + (t.part || '')).toLowerCase().includes(q)) return false;
+      if (part && (t.part || '') !== (part === '__none' ? '' : part)) return false;
+      if (f === 'mine' && t.assigneeId !== you) return false;
+      if (f === 'review' && t.status !== 'review') return false;
+      if (f === 'overdue' && !(t.status !== 'done' && t.deadline && t.deadline < today)) return false;
+      if (f === 'unassigned' && !(t.status !== 'done' && !t.assigneeId)) return false;
+      if (f === 'priority' && !(t.status !== 'done' && (t.priority === 'high' || t.priority === 'urgent'))) return false;
+      return true;
+    });
+    const sort = $('task-sort').value;
+    const dl = t => t.deadline || '9999-12-31';
+    const pr = t => PRI[t.priority || 'normal'];
+    list.sort((a, b) => sort === 'deadline' ? dl(a).localeCompare(dl(b)) || pr(a) - pr(b)
+      : sort === 'newest' ? (b.createdAt || 0) - (a.createdAt || 0)
+      : pr(a) - pr(b) || dl(a).localeCompare(dl(b)) || (a.createdAt || 0) - (b.createdAt || 0));
+    return list;
+  }
+  function move(id, status) { send({ type: 'updateTask', id, fields: { status } }); }
+  function taskCard(t) {
+    const leader = isLeader(), owner = t.assigneeId === you;
+    const main = el('button', { class: 'card-main', type: 'button' });
+    const top = el('span', { class: 'card-top' });
+    if (t.priority === 'urgent' || t.priority === 'high') top.append(el('span', { class: 'pri ' + t.priority, text: PRI_LABEL[t.priority] }));
+    if (t.part) top.append(el('span', { class: 'chip', text: t.part }));
+    main.append(top, el('span', { class: 'ttl', text: t.title }));
+    if (t.description) main.append(el('span', { class: 'desc', text: t.description }));
+    main.append(el('span', { class: 'meta', text: memberName(t.assigneeId) }));
+    const due = dueChip(t);
+    if (due) main.append(due);
+    const w = t.status === 'done' ? 0 : waitingOn(t);
+    if (w) main.append(el('span', { class: 'meta wait', text: 'Waiting on ' + w + (w === 1 ? ' task' : ' tasks') }));
+    main.onclick = () => openTask(t.id);
+    const btn = (label, status, cls) => el('button', { class: 'btn small ' + (cls || 'ghost'), type: 'button', text: label, onclick: () => move(t.id, status) });
+    const acts = el('div', { class: 'card-acts' });
+    if (owner && t.status === 'todo') acts.append(btn('Start', 'doing', 'accent'));
+    if (owner && t.status === 'doing') acts.append(leader ? btn('Mark done', 'done', 'accent') : btn('Ready for review', 'review', 'accent'));
+    if (owner && t.status === 'review' && !leader) acts.append(btn('Take back', 'doing'));
+    if (leader && t.status === 'review') { acts.append(btn('Approve', 'done', 'accent')); acts.append(btn('Send back', 'doing')); }
+    return el('div', { class: 'card ' + t.status }, main, acts);
+  }
+  function renderTasks() {
+    const leader = isLeader();
+    $('new-task-btn').classList.toggle('hidden', !leader);
+    $('tasks-hint').textContent = leader
+      ? 'Create tasks and assign people. When someone asks for review, approve it to mark it done.'
+      : 'Start your tasks, then press Ready for review when they are finished. The leader marks them done.';
+    const parts = allParts();
+    const sig = parts.join('|');
+    if (sig !== partsSig) {
+      partsSig = sig;
+      const sel = $('task-part'), keep = sel.value;
+      sel.textContent = '';
+      sel.append(el('option', { value: '', text: 'All parts' }));
+      parts.forEach(p => sel.append(el('option', { value: p, text: p })));
+      if (room.tasks.some(t => !t.part) && parts.length) sel.append(el('option', { value: '__none', text: 'No part' }));
+      sel.value = [...sel.options].some(o => o.value === keep) ? keep : '';
+    }
+    const cols = { todo: $('col-todo'), doing: $('col-doing'), review: $('col-review'), done: $('col-done') };
+    Object.values(cols).forEach(x => { x.textContent = ''; });
+    const counts = { todo: 0, doing: 0, review: 0, done: 0 };
+    const shown = visibleTasks();
+    shown.forEach(t => { counts[t.status]++; cols[t.status].append(taskCard(t)); });
+    for (const k in cols) {
+      $('cnt-' + k).textContent = counts[k];
+      if (!counts[k]) cols[k].append(el('div', { class: 'none', text: room.tasks.length && !shown.length ? 'No match' : 'Nothing here' }));
+    }
+  }
+  ['task-search', 'task-filter', 'task-part', 'task-sort'].forEach(id => {
+    $(id).addEventListener(id === 'task-search' ? 'input' : 'change', () => { if (room) renderTasks(); });
+  });
+  $('new-task-btn').onclick = () => openTask(null);
+
+  let pendingIdea = null;
+  function openTask(id, preset) {
+    editingId = id;
+    pendingIdea = (!id && preset && preset.fromIdea) || null;
+    const leader = isLeader();
+    const t = id ? taskById(id) : null;
+    if (id && !t) return;
+    $('dlg-title').textContent = t ? (leader ? 'Edit task' : 'Task') : 'New task';
+    $('f-title').value = t ? t.title : '';
+    $('f-desc').value = t ? (t.description || '') : '';
+    $('f-part').value = t ? (t.part || '') : '';
+    $('f-priority').value = t ? (t.priority || 'normal') : 'normal';
+    if (!t && preset) { $('f-title').value = preset.title || ''; $('f-part').value = preset.part || ''; }
+    const pl = $('part-options');
+    pl.textContent = '';
+    allParts().forEach(p => pl.append(el('option', { value: p })));
+    const sel = $('f-assignee');
+    sel.textContent = '';
+    sel.append(el('option', { value: '', text: 'Unassigned' }));
+    room.members.forEach(m => sel.append(el('option', { value: m.id, text: m.name + ' (' + m.role + ')' })));
+    sel.value = t && t.assigneeId ? t.assigneeId : '';
+    $('f-deadline').value = t && t.deadline ? t.deadline : '';
+    const owner = !!(t && t.assigneeId === you);
+    const cur = t ? t.status : 'todo';
+    const allowed = new Set([cur]);
+    if (t) {
+      if (owner && cur !== 'done') { allowed.add('todo'); allowed.add('doing'); allowed.add('review'); }
+      if (leader && cur !== 'done') allowed.add('done');
+      if (leader && cur === 'done') allowed.add('todo');
+      if (leader && cur === 'review') allowed.add('doing');
+    }
+    const stSel = $('f-status');
+    stSel.textContent = '';
+    [['todo', 'To do'], ['doing', 'In progress'], ['review', 'In review'], ['done', 'Done']].forEach(([v, l]) => {
+      if (!allowed.has(v)) return;
+      let label = l;
+      if (v === 'todo' && cur === 'done') label = 'To do (reopen)';
+      if (v === 'doing' && cur === 'review' && !owner) label = 'In progress (send back)';
+      stSel.append(el('option', { value: v, text: label }));
+    });
+    stSel.value = cur;
+    stSel.disabled = allowed.size === 1;
+    $('f-status-wrap').classList.toggle('hidden', !t);
+    const note = $('f-status-note');
+    note.classList.toggle('hidden', !t);
+    note.textContent = !t ? '' : owner
+      ? (leader ? 'This task is yours: you can finish it and mark it Done yourself.' : 'This task is yours. Move it to In review when it is finished. The leader marks it Done.')
+      : (leader ? 'Only the person assigned moves it forward. You review it and mark it Done, or send it back.' : 'Only the person assigned can change progress, and only the leader marks it Done.');
+    const deps = $('f-deps');
+    deps.textContent = '';
+    const others = room.tasks.filter(x => !t || x.id !== t.id);
+    if (!others.length) deps.append(el('div', { class: 'none', text: 'No other tasks yet.' }));
+    others.forEach(o => {
+      const cb = el('input', { type: 'checkbox', value: o.id });
+      cb.checked = !!(t && t.deps.includes(o.id));
+      cb.disabled = !leader;
+      deps.append(el('label', {}, cb, document.createTextNode(o.title)));
+    });
+    ['f-title', 'f-desc', 'f-part', 'f-priority', 'f-assignee', 'f-deadline'].forEach(f => { $(f).disabled = !leader; });
+    $('f-save').classList.toggle('hidden', !(leader || (owner && cur !== 'done')));
+    $('f-delete').classList.toggle('hidden', !(leader && t));
+    $('task-dialog').showModal();
+  }
+  $('task-form').onsubmit = e => {
+    e.preventDefault();
+    if (!isLeader()) {
+      if (editingId) send({ type: 'updateTask', id: editingId, fields: { status: $('f-status').value } });
+      $('task-dialog').close();
+      return;
+    }
+    const fields = {
+      title: $('f-title').value.trim(),
+      description: $('f-desc').value.trim(),
+      part: $('f-part').value.trim(),
+      priority: $('f-priority').value,
+      assigneeId: $('f-assignee').value || null,
+      deadline: $('f-deadline').value || null,
+      deps: [...$('f-deps').querySelectorAll('input')].filter(x => x.checked).map(x => x.value)
+    };
+    if (!fields.title) return;
+    if (editingId) fields.status = $('f-status').value;
+    send(editingId ? { type: 'updateTask', id: editingId, fields } : { type: 'addTask', fields, fromIdea: pendingIdea || undefined });
+    pendingIdea = null;
+    $('task-dialog').close();
+  };
+  $('f-delete').onclick = () => {
+    if (editingId && confirm('Delete this task?')) { send({ type: 'deleteTask', id: editingId }); $('task-dialog').close(); }
+  };
+  $('f-cancel').onclick = () => $('task-dialog').close();
+  $('task-dialog').addEventListener('click', e => { if (e.target === $('task-dialog')) $('task-dialog').close(); });
+
+  // ---------- project map (editable mind map) ----------
+  const NS = 'http://www.w3.org/2000/svg';
+  const sv = (tag, attrs) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); return e; };
+  const trunc = (s, n) => s.length > n ? s.slice(0, n - 1) + '\u2026' : s;
+  const NW = 190, NH = 54, TGAP = 14, PW = 150, PH = 48, CW = 220, CH = 70, IW = 150, IH = 40;
+  const GAP1 = 70, GAP2 = 60, PGAP = 34, MAPPAD = 40;
+  const BRANCH = ['#0e8f86', '#b97a00', '#2f6fa8', '#8a4fa8', '#c2410c', '#4d7c0f'];
+  let mapScale = 1, mapFitted = false, showDeps = true, selectedKey = null;
+  let localPos = {}, frozenBox = null, drag = null, lastBox = { x: 0, y: 0, w: 1, h: 1 }, mapNodes = new Map();
+
+  const canEditIdea = i => isLeader() || i.author === you;
+  function canMoveNode(key) {
+    if (key === 'root') return false;
+    if (isLeader()) return true;
+    if (key.indexOf('idea:') === 0) { const i = (room.map.ideas || []).find(x => 'idea:' + x.id === key); return !!i && i.author === you; }
+    return false;
+  }
+  function mapParts() {
+    const names = [];
+    const add = n => { if (n && !names.some(x => x.toLowerCase() === n.toLowerCase())) names.push(n); };
+    ((room.map && room.map.parts) || []).forEach(add);
+    room.tasks.forEach(t => add(t.part || 'General'));
+    return names;
+  }
+
+  // Positions are stored relative to the centre of the map, so the layout can grow in any direction.
+  function layoutMap() {
+    const nodes = new Map(), links = [];
+    const saved = (room.map && room.map.pos) || {};
+    const put = (key, o) => { const p = localPos[key] || saved[key]; if (p) { o.x = p.dx; o.y = p.dy; } o.key = key; nodes.set(key, o); return o; };
+    nodes.set('root', { key: 'root', kind: 'root', x: -CW / 2, y: -CH / 2, w: CW, h: CH, color: '#15283c', label: room.name });
+    const pr = t => PRI[t.priority || 'normal'];
+    const ideas = (room.map && room.map.ideas) || [];
+    const placed = new Set();
+    const parts = mapParts().map((name, idx) => {
+      const tasks = room.tasks.filter(t => (t.part || 'General') === name).sort((x, y) => pr(x) - pr(y) || (x.createdAt || 0) - (y.createdAt || 0));
+      const pideas = ideas.filter(i => i.parent === 'part:' + name);
+      const tasksH = tasks.length ? tasks.length * (NH + TGAP) - TGAP : 0;
+      const ideasH = pideas.length ? (tasksH ? 14 : 0) + pideas.length * (IH + 8) - 8 : 0;
+      return { name, idx, tasks, pideas, tasksH, h: Math.max(tasksH + ideasH, PH), color: BRANCH[idx % BRANCH.length], done: tasks.filter(t => t.status === 'done').length };
+    });
+    let hR = 0, hL = 0;
+    [...parts].sort((x, y) => y.h - x.h).forEach(p => { if (hR <= hL) { p.side = 'r'; hR += p.h + PGAP; } else { p.side = 'l'; hL += p.h + PGAP; } });
+    const sideH = list => list.reduce((s, p) => s + p.h, 0) + Math.max(0, list.length - 1) * PGAP;
+    const place = (list, side) => {
+      let y = -sideH(list) / 2;
+      list.forEach(p => {
+        const px = side === 'r' ? CW / 2 + GAP1 : -(CW / 2 + GAP1 + PW);
+        put('part:' + p.name, { kind: 'part', name: p.name, x: px, y: y + p.h / 2 - PH / 2, w: PW, h: PH, side, color: p.color, label: p.name, sub: p.done + '/' + p.tasks.length + ' done' });
+        links.push({ from: 'root', to: 'part:' + p.name, color: p.color, width: 4 });
+        const tx = side === 'r' ? px + PW + GAP2 : px - GAP2 - NW;
+        const ty0 = p.pideas.length ? y : y + (p.h - p.tasksH) / 2;
+        p.tasks.forEach((t, i) => {
+          put('task:' + t.id, { kind: 'task', task: t, x: tx, y: ty0 + i * (NH + TGAP), w: NW, h: NH, side, color: p.color, label: t.title });
+          links.push({ from: 'part:' + p.name, to: 'task:' + t.id, color: p.color, width: 2.2 });
+        });
+        // ideas added straight onto this part sit below its tasks, in the same column
+        const iy0 = ty0 + p.tasksH + (p.tasksH ? 14 : 0);
+        p.pideas.forEach((idea, k) => {
+          const key = 'idea:' + idea.id;
+          put(key, { kind: 'idea', idea, x: side === 'r' ? tx : tx + NW - IW, y: iy0 + k * (IH + 8), w: IW, h: IH, side, color: p.color, label: idea.text });
+          links.push({ from: 'part:' + p.name, to: key, color: p.color, width: 1.8, idea: true });
+          placed.add(idea.id);
+        });
+        y += p.h + PGAP;
+      });
+    };
+    place(parts.filter(p => p.side === 'r').sort((x, y) => x.idx - y.idx), 'r');
+    place(parts.filter(p => p.side === 'l').sort((x, y) => x.idx - y.idx), 'l');
+
+    // ideas hang off whatever node they were added to
+    let bottom = -CH / 2;
+    nodes.forEach(n => { bottom = Math.max(bottom, n.y + n.h); });
+    bottom += 60;
+    const rootCount = ideas.filter(i => i.parent === 'root').length;
+    let rootIdx = 0;
+    const colNext = {};
+    for (let guard = 0; guard < 30 && placed.size < ideas.length; guard++) {
+      const ready = ideas.filter(i => !placed.has(i.id) && nodes.has(i.parent))
+        .sort((x, y) => nodes.get(x.parent).y - nodes.get(y.parent).y);
+      if (!ready.length) break;
+      ready.forEach(i => {
+        const par = nodes.get(i.parent), key = 'idea:' + i.id;
+        let x, y, side = par.side || 'r';
+        if (i.parent === 'root') { x = -(rootCount * (IW + 16)) / 2 + rootIdx++ * (IW + 16); y = bottom; }
+        else {
+          x = side === 'r' ? par.x + par.w + 50 : par.x - 50 - IW;
+          const col = side + ':' + Math.round(x / 10);
+          y = Math.max(par.y, colNext[col] === undefined ? -1e9 : colNext[col]);
+          colNext[col] = y + IH + 10;
+        }
+        put(key, { kind: 'idea', idea: i, x, y, w: IW, h: IH, side, color: par.color && par.kind !== 'root' ? par.color : '#8a8f98', label: i.text });
+        links.push({ from: i.parent, to: key, color: nodes.get(key).color, width: 1.8, idea: true });
+        placed.add(i.id);
+      });
+    }
+    let x0 = 0, y0 = 0, x1 = 0, y1 = 0;
+    nodes.forEach(n => { x0 = Math.min(x0, n.x); y0 = Math.min(y0, n.y); x1 = Math.max(x1, n.x + n.w); y1 = Math.max(y1, n.y + n.h); });
+    return { nodes, links, box: { x: x0 - MAPPAD, y: y0 - MAPPAD, w: x1 - x0 + MAPPAD * 2, h: y1 - y0 + MAPPAD * 2 } };
+  }
+
+  function curve(x1, y1, x2, y2) {
+    const dx = Math.max(40, Math.min(160, Math.abs(x2 - x1) / 2)), s = x2 >= x1 ? 1 : -1;
+    return 'M' + x1 + ' ' + y1 + ' C' + (x1 + s * dx) + ' ' + y1 + ' ' + (x2 - s * dx) + ' ' + y2 + ' ' + x2 + ' ' + y2;
+  }
+  function anchors(a, b) {
+    const acx = a.x + a.w / 2, bcx = b.x + b.w / 2, acy = a.y + a.h / 2, bcy = b.y + b.h / 2;
+    if (Math.abs(bcx - acx) < (a.w + b.w) / 2 - 10) {
+      return bcy >= acy ? { x1: acx, y1: a.y + a.h, x2: bcx, y2: b.y, v: true } : { x1: acx, y1: a.y, x2: bcx, y2: b.y + b.h, v: true };
+    }
+    return bcx > acx ? { x1: a.x + a.w, y1: acy, x2: b.x, y2: bcy } : { x1: a.x, y1: acy, x2: b.x + b.w, y2: bcy };
+  }
+  function pathFor(p) {
+    if (p.v) {
+      const dy = Math.max(30, Math.min(120, Math.abs(p.y2 - p.y1) / 2)), s = p.y2 >= p.y1 ? 1 : -1;
+      return 'M' + p.x1 + ' ' + p.y1 + ' C' + p.x1 + ' ' + (p.y1 + s * dy) + ' ' + p.x2 + ' ' + (p.y2 - s * dy) + ' ' + p.x2 + ' ' + p.y2;
+    }
+    return curve(p.x1, p.y1, p.x2, p.y2);
+  }
+  function depPath(a, b) { // a must be finished before b
+    const ay = a.y + a.h / 2, by = b.y + b.h / 2;
+    if (b.x > a.x + 10) return curve(a.x + a.w, ay, b.x, by);
+    if (b.x < a.x - 10) return curve(a.x, ay, b.x + b.w, by);
+    const out = a.side === 'l' ? -1 : 1, x1 = out > 0 ? a.x + a.w : a.x, x2 = out > 0 ? b.x + b.w : b.x, bend = 70 * out;
+    return 'M' + x1 + ' ' + ay + ' C' + (x1 + bend) + ' ' + ay + ' ' + (x2 + bend) + ' ' + by + ' ' + x2 + ' ' + by;
+  }
+
+  function drawNode(n) {
+    const sel = n.key === selectedKey ? ' sel' : '';
+    const text = (x, y, s, cls, extra) => { const t = sv('text', Object.assign({ x, y }, extra || {})); if (cls) t.setAttribute('class', cls); t.textContent = s; return t; };
+    let g;
+    if (n.kind === 'root') {
+      g = sv('g', { class: 'root' + sel, 'data-key': n.key, tabindex: '0', role: 'button', 'aria-label': 'Project: ' + room.name });
+      g.append(sv('rect', { x: n.x, y: n.y, width: n.w, height: n.h, rx: 34 }));
+      g.append(text(n.x + n.w / 2, n.y + n.h / 2 - 4, trunc(room.name, 20), '', { 'text-anchor': 'middle' }));
+      g.append(text(n.x + n.w / 2, n.y + n.h / 2 + 16, room.analysis.progress + '% done \u00b7 ' + room.analysis.total + (room.analysis.total === 1 ? ' task' : ' tasks'), 'sub', { 'text-anchor': 'middle' }));
+    } else if (n.kind === 'part') {
+      g = sv('g', { class: 'part' + sel, 'data-key': n.key, tabindex: '0', role: 'button', 'aria-label': 'Part: ' + n.name });
+      g.append(sv('rect', { x: n.x, y: n.y, width: n.w, height: n.h, rx: 24, fill: n.color, stroke: n.color }));
+      g.append(text(n.x + n.w / 2, n.y + 21, trunc(n.label, 16), '', { 'text-anchor': 'middle' }));
+      g.append(text(n.x + n.w / 2, n.y + 38, n.sub, 'sub', { 'text-anchor': 'middle' }));
+    } else if (n.kind === 'idea') {
+      g = sv('g', { class: 'idea' + sel, 'data-key': n.key, tabindex: '0', role: 'button', 'aria-label': 'Idea: ' + n.label });
+      const tip = sv('title', {}); tip.textContent = n.label; g.append(tip);
+      g.append(sv('rect', { x: n.x, y: n.y, width: n.w, height: n.h, rx: 8 }));
+      g.append(text(n.x + 10, n.y + 17, trunc(n.label, 19)));
+      g.append(text(n.x + 10, n.y + 32, trunc(memberName(n.idea.author), 20), 'sub'));
+    } else {
+      const t = n.task, blocked = t.status !== 'done' && waitingOn(t) > 0, hi = t.priority === 'urgent' || t.priority === 'high';
+      g = sv('g', { class: 'node ' + t.status + (blocked ? ' blocked' : '') + sel, 'data-key': n.key, tabindex: '0', role: 'button',
+        'aria-label': t.title + ', ' + STATUS[t.status] + ', ' + memberName(t.assigneeId) });
+      const tip = sv('title', {}); tip.textContent = t.title; g.append(tip);
+      g.append(sv('rect', { x: n.x, y: n.y, width: n.w, height: n.h, rx: 10 }));
+      g.append(text(n.x + 12, n.y + 23, trunc(t.title, hi ? 17 : 24)));
+      if (hi) g.append(text(n.x + n.w - 10, n.y + 22, PRI_LABEL[t.priority].toUpperCase(), 'pri-t ' + t.priority));
+      g.append(text(n.x + 12, n.y + 41, trunc(memberName(t.assigneeId) + ' \u00b7 ' + STATUS[t.status], 28), 'sub'));
+    }
+    return g;
+  }
+
+  function renderGraph() {
+    const host = $('graph');
+    host.textContent = '';
+    const m = room.map || { parts: [], ideas: [], pos: {} };
+    const has = room.tasks.length > 0 || m.parts.length > 0 || m.ideas.length > 0;
+    $('graph-empty').classList.toggle('hidden', has);
+    $('graph-scroll').classList.toggle('hidden', !has);
+    if (!has) { mapNodes = new Map(); renderMapActions(); return; }
+    const L = layoutMap();
+    mapNodes = L.nodes;
+    const box = frozenBox || L.box;
+    if (!frozenBox) lastBox = box;
+    const svg = sv('svg', { width: Math.round(box.w * mapScale), height: Math.round(box.h * mapScale),
+      viewBox: box.x + ' ' + box.y + ' ' + box.w + ' ' + box.h, role: 'group', 'aria-label': 'Project mind map' });
+    if (!showDeps) svg.classList.add('nodeps');
+    const marker = sv('marker', { id: 'arrow', viewBox: '0 0 10 10', refX: '9', refY: '5', markerWidth: '7', markerHeight: '7', orient: 'auto' });
+    marker.append(sv('path', { d: 'M0 0L10 5L0 10z', fill: '#3d4f60' }));
+    const defs = sv('defs', {}); defs.append(marker); svg.append(defs);
+    L.links.forEach(l => {
+      const a = L.nodes.get(l.from), b = L.nodes.get(l.to);
+      if (a && b) svg.append(sv('path', { class: 'branch' + (l.idea ? ' ideaedge' : ''), stroke: l.color, 'stroke-width': l.width, d: pathFor(anchors(a, b)) }));
+    });
+    const deps = [];
+    room.tasks.forEach(t => t.deps.forEach(d => {
+      const a = L.nodes.get('task:' + d), b = L.nodes.get('task:' + t.id);
+      if (!a || !b) return;
+      const path = sv('path', { class: 'dep', 'marker-end': 'url(#arrow)', d: depPath(a, b) });
+      deps.push({ el: path, from: d, to: t.id });
+      svg.append(path);
+    }));
+    const highlight = (id, on) => { svg.classList.toggle('dim', on); deps.forEach(x => x.el.classList.toggle('hl', on && (x.from === id || x.to === id))); };
+    L.nodes.forEach(n => svg.append(drawNode(n)));
+    svg.addEventListener('pointerdown', onMapDown);
+    svg.addEventListener('dblclick', onMapDbl);
+    svg.addEventListener('mouseover', e => { const g = e.target.closest('[data-key]'); if (g && g.dataset.key.indexOf('task:') === 0) highlight(g.dataset.key.slice(5), true); });
+    svg.addEventListener('mouseout', e => { const g = e.target.closest('[data-key]'); if (g && g.dataset.key.indexOf('task:') === 0) highlight(g.dataset.key.slice(5), false); });
+    svg.addEventListener('keydown', e => {
+      if (e.key !== 'Enter' && e.key !== ' ') return;
+      const g = e.target.closest && e.target.closest('[data-key]');
+      if (g) { e.preventDefault(); selectNode(g.dataset.key); }
+    });
+    host.append(svg);
+    renderMapActions();
+  }
+
+  function applyMapScale() {
+    const svg = $('graph').firstChild;
+    if (!svg || !svg.setAttribute) return;
+    svg.setAttribute('width', Math.round(lastBox.w * mapScale));
+    svg.setAttribute('height', Math.round(lastBox.h * mapScale));
+  }
+  function fitMap() {
+    const box = $('graph-scroll');
+    if (!lastBox.w || !box.clientWidth) return;
+    mapScale = Math.min(1, (box.clientWidth - 4) / lastBox.w);
+    applyMapScale();
+  }
+  $('map-in').onclick = () => { mapScale = Math.min(2, mapScale * 1.2); applyMapScale(); };
+  $('map-out').onclick = () => { mapScale = Math.max(0.3, mapScale / 1.2); applyMapScale(); };
+  $('map-fit').onclick = fitMap;
+  $('map-deps').onchange = () => { showDeps = $('map-deps').checked; const svg = $('graph').firstChild; if (svg && svg.classList) svg.classList.toggle('nodeps', !showDeps); };
+
+  // ----- dragging and selecting -----
+  function selectNode(key) { selectedKey = key; renderGraph(); }
+  function onMapDown(e) {
+    if (e.button !== undefined && e.button !== 0) return;
+    const g = e.target.closest('[data-key]');
+    if (!g) { if (selectedKey) selectNode(null); return; }
+    const n = mapNodes.get(g.dataset.key);
+    if (!n) return;
+    drag = { key: n.key, sx: e.clientX, sy: e.clientY, ox: n.x, oy: n.y, moved: false, blocked: false };
+    window.addEventListener('pointermove', onMapMove);
+    window.addEventListener('pointerup', onMapUp);
+  }
+  function onMapMove(e) {
+    if (!drag || drag.blocked) return;
+    if (!drag.moved) {
+      if (Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) < 5) return;
+      if (!canMoveNode(drag.key)) { drag.blocked = true; return; }
+      drag.moved = true;
+      frozenBox = lastBox;
+    }
+    localPos[drag.key] = { dx: Math.round(drag.ox + (e.clientX - drag.sx) / mapScale), dy: Math.round(drag.oy + (e.clientY - drag.sy) / mapScale) };
+    renderGraph();
+  }
+  function onMapUp() {
+    window.removeEventListener('pointermove', onMapMove);
+    window.removeEventListener('pointerup', onMapUp);
+    const d = drag;
+    drag = null;
+    if (!d) return;
+    if (d.moved) {
+      frozenBox = null;
+      const p = localPos[d.key];
+      if (p) send({ type: 'mapMove', key: d.key, dx: p.dx, dy: p.dy });
+      renderGraph();
+    } else selectNode(d.key);
+  }
+  function onMapDbl(e) {
+    const g = e.target.closest('[data-key]');
+    if (!g) return;
+    const n = mapNodes.get(g.dataset.key);
+    if (!n) return;
+    if (n.kind === 'task') openTask(n.task.id);
+    else if (n.kind === 'idea' && canEditIdea(n.idea)) editIdea();
+    else if (n.kind === 'part' && isLeader() && n.name !== 'General') renamePart();
+  }
+  document.addEventListener('keydown', e => {
+    if (!room || section !== 'map' || !selectedKey || (e.key !== 'Delete' && e.key !== 'Backspace')) return;
+    if (/^(input|textarea|select)$/i.test((e.target.tagName || '')) || document.querySelector('dialog[open]')) return;
+    e.preventDefault();
+    deleteSelected();
+  });
+
+  // ----- adding, renaming, removing -----
+  function askText(title, label, initial, okLabel) {
+    return new Promise(resolve => {
+      const dlg = $('text-dialog');
+      $('text-title').textContent = title;
+      $('text-label').textContent = label;
+      $('text-input').value = initial || '';
+      $('text-ok').textContent = okLabel || 'OK';
+      let done = false;
+      const finish = v => { if (done) return; done = true; if (dlg.open) dlg.close(); resolve(v); };
+      $('text-form').onsubmit = e => { e.preventDefault(); finish($('text-input').value.trim() || null); };
+      $('text-cancel').onclick = () => finish(null);
+      dlg.oncancel = () => finish(null);
+      dlg.showModal();
+      $('text-input').focus();
+    });
+  }
+  async function addPart() {
+    const name = await askText('Add a part', 'Part name, for example Design', '', 'Add');
+    if (name) send({ type: 'mapAddPart', name });
+  }
+  async function addIdea() {
+    const parent = selectedKey && mapNodes.has(selectedKey) ? selectedKey : 'root';
+    const text = await askText('Add an idea', 'What is the idea?', '', 'Add');
+    if (text) send({ type: 'mapAddIdea', parent, text });
+  }
+  async function renamePart() {
+    const n = mapNodes.get(selectedKey);
+    if (!n || n.kind !== 'part') return;
+    const to = await askText('Rename part', 'New name', n.name, 'Rename');
+    if (to && to !== n.name) send({ type: 'mapRenamePart', from: n.name, to });
+  }
+  async function editIdea() {
+    const n = mapNodes.get(selectedKey);
+    if (!n || n.kind !== 'idea') return;
+    const text = await askText('Edit idea', 'Idea', n.idea.text, 'Save');
+    if (text && text !== n.idea.text) send({ type: 'mapEditIdea', id: n.idea.id, text });
+  }
+  function ideaPart(idea) {
+    let key = idea.parent;
+    for (let i = 0; i < 20 && key; i++) {
+      if (key.indexOf('part:') === 0) { const nm = key.slice(5); return nm === 'General' ? '' : nm; }
+      if (key.indexOf('task:') === 0) { const t = taskById(key.slice(5)); return t ? (t.part || '') : ''; }
+      if (key.indexOf('idea:') === 0) { const p = room.map.ideas.find(x => 'idea:' + x.id === key); key = p ? p.parent : null; }
+      else return '';
+    }
+    return '';
+  }
+  function ideaToTask() {
+    const n = mapNodes.get(selectedKey);
+    if (n && n.kind === 'idea') openTask(null, { title: n.idea.text, part: ideaPart(n.idea), fromIdea: n.idea.id });
+  }
+  function deleteSelected() {
+    const n = mapNodes.get(selectedKey);
+    if (!n) return;
+    if (n.kind === 'task' && isLeader()) { if (confirm('Delete the task "' + n.task.title + '"?')) send({ type: 'deleteTask', id: n.task.id }); }
+    else if (n.kind === 'part' && isLeader() && n.name !== 'General') {
+      if (confirm('Remove the part "' + n.name + '"? Its tasks move to General and ideas on it are removed.')) send({ type: 'mapRemovePart', name: n.name });
+    } else if (n.kind === 'idea' && canEditIdea(n.idea)) { if (confirm('Delete this idea?')) send({ type: 'mapRemoveIdea', id: n.idea.id }); }
+  }
+  function renderMapActions() {
+    if (!room) return;
+    const leader = isLeader();
+    if (selectedKey && !mapNodes.has(selectedKey)) selectedKey = null;
+    const n = selectedKey ? mapNodes.get(selectedKey) : null;
+    $('map-sel').textContent = n ? 'Selected: ' + n.label : (leader ? 'Click a node to select it. Drag nodes to move them.' : 'Click a node to select it. You can add ideas and move your own.');
+    const box = $('map-actions');
+    box.textContent = '';
+    const add = (label, fn, cls) => box.append(el('button', { class: 'btn small ' + (cls || 'ghost'), type: 'button', text: label, onclick: fn }));
+    if (leader) add('Add part', addPart, 'accent');
+    add('Add idea', addIdea, leader ? 'ghost' : 'accent');
+    if (n && n.kind === 'task') {
+      add('Open task', () => openTask(n.task.id));
+      if (leader) { add('Add task here', () => openTask(null, { part: n.task.part || '' })); add('Delete task', deleteSelected, 'danger'); }
+    }
+    if (n && n.kind === 'part' && leader) {
+      add('Add task here', () => openTask(null, { part: n.name === 'General' ? '' : n.name }));
+      if (n.name !== 'General') { add('Rename part', renamePart); add('Remove part', deleteSelected, 'danger'); }
+    }
+    if (n && n.kind === 'idea') {
+      if (canEditIdea(n.idea)) { add('Edit idea', editIdea); add('Delete idea', deleteSelected, 'danger'); }
+      if (leader) add('Make it a task', ideaToTask);
+    }
+    if (leader && Object.keys((room.map && room.map.pos) || {}).length) {
+      add('Reset layout', () => { if (confirm('Move every node back to the automatic layout?')) send({ type: 'mapResetLayout' }); });
+    }
+  }
+
+  // ---------- teammates and roles ----------
+  function renderTeam() {
+    const sig = JSON.stringify([room.members.map(m => [m.id, m.name, m.role, m.online]), room.leaderId, you,
+      room.tasks.map(t => [t.assigneeId, t.status])]);
+    if (sig === lastTeamSig) return;
+    lastTeamSig = sig;
+    const leader = isLeader();
+    $('team-hint').textContent = leader ? 'Give everyone a role, or remove someone from the room.' : 'Everyone in this room and what they do.';
+    const box = $('people');
+    box.textContent = '';
+    const sorted = [...room.members].sort((a, b) => (b.id === room.leaderId) - (a.id === room.leaderId) || b.online - a.online);
+    for (const m of sorted) {
+      const mine = room.tasks.filter(t => t.assigneeId === m.id);
+      const done = mine.filter(t => t.status === 'done').length;
+      const top = el('div', { class: 'top' },
+        el('span', { class: 'dot' + (m.online ? ' on' : ''), title: m.online ? 'Online' : 'Offline' }),
+        el('span', { class: 'nm', text: m.name + (m.id === you ? ' (you)' : '') }),
+        m.id === room.leaderId ? el('span', { class: 'tag', text: 'leader' }) : null);
+      const card = el('div', { class: 'person' }, top);
+      if (leader) {
+        const inp = el('input', { type: 'text', list: 'role-options', maxlength: '24', id: 'role-' + m.id });
+        inp.value = m.role;
+        inp.onchange = () => send({ type: 'setRole', memberId: m.id, role: inp.value });
+        card.append(el('div', { class: 'rolebox' }, el('label', { for: 'role-' + m.id, text: 'Role' }), inp));
+      } else {
+        card.append(el('div', { text: m.role }));
+      }
+      card.append(el('div', { class: 'stat', text: mine.length ? (mine.length - done) + ' open, ' + done + ' done' : 'No tasks yet' }));
+      card.append(el('div', { class: 'stat', text: m.online ? 'Online now' : 'Last seen ' + ago(m.lastSeen) }));
+      if (leader && m.id !== you) {
+        card.append(el('div', { class: 'acts' },
+          el('button', { class: 'btn small danger', type: 'button', text: 'Remove',
+            onclick: () => { if (confirm('Remove ' + m.name + ' from the room?')) send({ type: 'removeMember', memberId: m.id }); } })));
+      }
+      box.append(card);
+    }
+  }
+
+  // ---------- performance (leader only) ----------
+  function renderPerf() {
+    const t = $('perf-table');
+    t.textContent = '';
+    if (!isLeader()) return;
+    if (!perf) { t.append(el('tbody', {}, el('tr', {}, el('td', { text: 'Loading...' })))); return; }
+    const pct = v => v == null ? '\u2013' : v + '%';
+    const heads = ['Person', 'Role', 'Assigned', 'Done', 'In progress', 'In review', 'Overdue', 'Completion', 'On time', 'Avg days', 'Messages', 'Last active'];
+    t.append(el('thead', {}, el('tr', {}, ...heads.map(h => el('th', { text: h })))));
+    const body = el('tbody');
+    perf.forEach(p => {
+      body.append(el('tr', {},
+        el('td', { text: p.name + (p.id === you ? ' (you)' : '') }),
+        el('td', { text: p.role }),
+        el('td', { class: 'num', text: p.assigned }),
+        el('td', { class: 'num', text: p.done }),
+        el('td', { class: 'num', text: p.doing }),
+        el('td', { class: 'num', text: p.review }),
+        el('td', { class: 'num' + (p.overdue ? ' bad' : ''), text: p.overdue }),
+        el('td', { class: 'num', text: pct(p.completion) }),
+        el('td', { class: 'num', text: pct(p.onTimeRate) }),
+        el('td', { class: 'num', text: p.avgDays == null ? '\u2013' : p.avgDays }),
+        el('td', { class: 'num', text: p.messages }),
+        el('td', { text: p.online ? 'Online now' : ago(p.lastSeen) })));
+    });
+    t.append(body);
+  }
+
+  // ---------- dashboard analysis ----------
+  function renderDash() {
+    const a = room.analysis;
+    $('dash-title').textContent = room.name;
+    const bits = [room.type];
+    if (room.deadline) {
+      const days = Math.round((new Date(room.deadline + 'T00:00:00') - new Date(todayStr() + 'T00:00:00')) / 86400000);
+      bits.push('Deadline ' + room.deadline + (days >= 0 ? ' (' + days + (days === 1 ? ' day left)' : ' days left)') : ' (passed)'));
+    }
+    $('dash-sub').textContent = bits.join(' \u00b7 ') + (room.description ? ' \u00b7 ' + room.description : '');
+    const box = $('dash');
+    box.textContent = '';
+    const tile = (n, label, warn) => el('div', { class: 'tile' + (warn ? ' warn' : '') }, el('b', { text: n }), el('span', { text: label }));
+    box.append(el('div', { class: 'tiles' },
+      tile(a.total, 'Tasks'), tile(a.todo, 'To do'), tile(a.doing, 'In progress'), tile(a.review, 'In review'), tile(a.done, 'Done'), tile(a.overdue, 'Overdue', a.overdue > 0)));
+    const bar = el('div', { class: 'progress', role: 'img', 'aria-label': a.progress + ' percent done' }, el('i', { style: 'width:' + a.progress + '%' }));
+    box.append(el('div', { class: 'box' }, el('h3', { text: 'Progress: ' + a.progress + '%' }), bar,
+      el('ul', {}, ...a.insights.map(i => el('li', { text: i })))));
+
+    const maxLoad = Math.max(1, ...a.workload.map(w => w.open + w.done));
+    const bars = el('div', { class: 'bars' });
+    a.workload.forEach(w => {
+      bars.append(el('div', { class: 'bar-row' },
+        el('div', { class: 'lab' }, el('span', { text: w.name }), el('span', { text: w.open + ' open, ' + w.done + ' done' })),
+        el('div', { class: 'bar' }, el('i', { class: 'd', style: 'width:' + (w.done / maxLoad * 100) + '%' }), el('i', { class: 'o', style: 'width:' + (w.open / maxLoad * 100) + '%' }))));
+    });
+    if (a.unassigned) bars.append(el('div', { class: 'none', text: a.unassigned + ' open ' + (a.unassigned === 1 ? 'task has' : 'tasks have') + ' nobody assigned.' }));
+    const links = (items, sub) => {
+      if (!items.length) return el('div', { class: 'none', text: 'Nothing here.' });
+      const wrap = el('div', { class: 'linklist' });
+      items.forEach(i => wrap.append(el('button', { class: 'linkitem', type: 'button', onclick: () => openTask(i.id) },
+        el('span', { text: i.title }), el('small', { text: sub(i) }))));
+      return wrap;
+    };
+    box.append(el('div', { class: 'grid2' },
+      el('div', { class: 'box' }, el('h3', { text: 'Workload by person' }), bars),
+      el('div', { class: 'box' }, el('h3', { text: 'Upcoming deadlines' }), links(a.upcoming, i => i.deadline + ' \u00b7 ' + (i.owner || 'Unassigned'))),
+      el('div', { class: 'box' }, el('h3', { text: 'Bottlenecks' }), links(a.blockers, i => 'Holding up ' + i.blocks + (i.blocks === 1 ? ' task' : ' tasks') + (i.owner ? ' \u00b7 ' + i.owner : ''))),
+      el('div', { class: 'box' }, el('h3', { text: 'Ready to start' }), links(a.ready, i => i.owner || 'Unassigned'))));
+  }
+
+  // ---------- AI assistant ----------
+  function renderAI() {
+    const notice = $('ai-notice');
+    $('ai-setup').classList.toggle('hidden', !isLocal);
+    if (!room.aiConfigured) {
+      notice.textContent = isLocal ? 'Basic mode: the quick questions work. Paste your Google API key in the AI setup box below to turn on free-form questions and task suggestions.' : 'Basic mode: the quick questions work. Free-form questions and task suggestions need the person running the server to add a Google API key.';
+      notice.classList.remove('hidden');
+    } else notice.classList.add('hidden');
+    const log = $('ai-log');
+    log.textContent = '';
+    if (!aiLog.length && !aiPending) log.append(el('div', { class: 'none', text: 'Pick a quick question above or type your own.' }));
+    aiLog.forEach(m => {
+      const b = el('div', { class: 'bubble ' + m.who + (m.who === 'ai' && m.ok === false ? ' err' : ''), text: m.text });
+      if (m.suggestions && m.suggestions.length) {
+        const wrap = el('div', { class: 'sugs' });
+        m.suggestions.forEach(s => {
+          const add = el('button', { class: 'btn small accent', type: 'button', text: s.added ? 'Added' : 'Add task' });
+          add.disabled = !!s.added || !isLeader();
+          add.onclick = () => { s.added = true; send({ type: 'addTask', fields: { title: s.title, part: s.part || '', deps: s.after } }); renderAI(); };
+          const needs = s.after.map(id => { const t = taskById(id); return t ? t.title : null; }).filter(Boolean);
+          wrap.append(el('div', { class: 'sug' }, el('b', { text: s.title }),
+            el('small', { text: (s.part ? '[' + s.part + '] ' : '') + s.reason + (needs.length ? ' Needs: ' + needs.join(', ') + '.' : '') }), add));
+        });
+        b.append(wrap);
+      }
+      log.append(b);
+    });
+    if (aiPending) log.append(el('div', { class: 'bubble ai', text: 'Thinking...' }));
+    log.scrollTop = log.scrollHeight;
+    $('ai-send').disabled = aiPending;
+    document.querySelectorAll('#ai-chips button').forEach(b => { b.disabled = aiPending; });
+  }
+  function showDiag(m) {
+    const box = $('ai-diag');
+    box.classList.remove('hidden', 'good', 'bad');
+    $('ai-key-save').disabled = false; $('ai-check').disabled = false;
+    if (m.message) { box.textContent = m.message; box.classList.add('bad'); return; }
+    const d = m.diag, lines = [];
+    lines.push('Settings file: ' + d.envPath + (d.envFound ? '' : ' (not found)') + (d.envTxtFound ? '  [also found .env.txt]' : ''));
+    lines.push(d.keyFound ? 'Google key: found (' + d.keyLength + ' characters)' : 'Google key: NOT found. Paste it above and press Save and test.');
+    if (d.test === 'working') { lines.push('Connection: working with model ' + d.model + '. The AI assistant is ready.'); box.classList.add('good'); }
+    else if (d.test === 'failed') { lines.push('Connection: FAILED. ' + d.error); box.classList.add('bad'); }
+    else box.classList.add('bad');
+    if (m.saved && d.test === 'working') $('ai-key-input').value = '';
+    box.textContent = lines.join('\n');
+  }
+  $('ai-key-save').onclick = () => {
+    const k = $('ai-key-input').value.trim();
+    if (!k) { showDiag({ message: 'Paste your key into the box first.' }); return; }
+    $('ai-key-save').disabled = true; $('ai-check').disabled = true;
+    $('ai-diag').classList.remove('hidden', 'good', 'bad'); $('ai-diag').textContent = 'Saving and testing...';
+    send({ type: 'setAiKey', key: k });
+  };
+  $('ai-check').onclick = () => {
+    $('ai-key-save').disabled = true; $('ai-check').disabled = true;
+    $('ai-diag').classList.remove('hidden', 'good', 'bad'); $('ai-diag').textContent = 'Checking...';
+    send({ type: 'aiDiag' });
+  };
+  function askAI(payload, label) {
+    if (aiPending) return;
+    aiLog.push({ who: 'you', text: label });
+    aiPending = true;
+    clearTimeout(aiTimer);
+    aiTimer = setTimeout(() => { aiPending = false; aiLog.push({ who: 'ai', ok: false, text: 'No answer came back. Please try again.' }); renderAI(); }, 75000);
+    renderAI();
+    send(Object.assign({ type: 'ai', reqId: ++aiReq }, payload));
+  }
+  document.querySelectorAll('#ai-chips button[data-q]').forEach(b => { b.onclick = () => askAI({ quick: b.dataset.q }, b.textContent); });
+  $('suggest-btn').onclick = () => askAI({ mode: 'suggest' }, 'Suggest new tasks');
+  $('ai-form').onsubmit = e => {
+    e.preventDefault();
+    const q = $('ai-input').value.trim();
+    if (!q) return;
+    $('ai-input').value = '';
+    askAI({ question: q }, q);
+  };
+
+  // ---------- saved rooms ----------
+  const readRooms = () => { try { return JSON.parse(localStorage.getItem('tr_rooms') || '{}') || {}; } catch (e) { return {}; } };
+  function rememberRoom() {
+    if (!room) return;
+    const all = readRooms();
+    all[room.code] = { code: room.code, name: room.name, clientId: you, myName: SS.getItem('tr_sname') || '', leader: you === room.leaderId, last: Date.now() };
+    localStorage.setItem('tr_rooms', JSON.stringify(all));
+    renderSavedRooms();
+  }
+  function forgetRoom(code) {
+    if (!confirm('Remove this room from your list? You can still join it later with its code.')) return;
+    const all = readRooms();
+    delete all[code];
+    localStorage.setItem('tr_rooms', JSON.stringify(all));
+    renderSavedRooms();
+  }
+  function savedCards(target) {
+    target.textContent = '';
+    const all = Object.values(readRooms()).sort((x, y) => y.last - x.last);
+    all.forEach(r => {
+      const current = !!room && room.code === r.code;
+      const item = el('div', { class: 'saved-item' + (current ? ' current' : '') },
+        el('span', { class: 'nm', text: r.name }),
+        el('span', { class: 'sub', text: 'Code ' + r.code + ' \u00b7 ' + (r.leader ? 'You are the leader' : 'Member') + ' \u00b7 ' + (current ? 'You are here' : 'Last visit ' + ago(r.last)) }));
+      const acts = el('div', { class: 'acts' });
+      if (!current) acts.append(el('button', { class: 'btn small accent', type: 'button', text: 'Enter', onclick: () => enterSaved(r.code) }));
+      acts.append(el('button', { class: 'btn small ghost', type: 'button', text: 'Forget', onclick: () => forgetRoom(r.code) }));
+      item.append(acts);
+      target.append(item);
+    });
+    return all.length;
+  }
+  function renderSavedRooms() {
+    const n = savedCards($('saved-rooms'));
+    $('saved-wrap').classList.toggle('hidden', n === 0);
+    savedCards($('rooms-list'));
+  }
+  function enterSaved(code) {
+    const r = readRooms()[code];
+    if (!r) return;
+    if ($('agree-box').checked) localStorage.setItem('tr_agree', AGREEMENT_VERSION);
+    if ($('rooms-dialog').open) $('rooms-dialog').close();
+    if (localStorage.getItem('tr_agree') !== AGREEMENT_VERSION) {
+      if (room) goLobby('');
+      setLobbyError('Please tick the User Agreement box first, then press Enter again.');
+      return;
+    }
+    if (room) goLobby('');
+    clientId = r.clientId; you = r.clientId;
+    SS.setItem('tr_clientId', clientId);
+    SS.setItem('tr_sname', r.myName);
+    justCreated = false;
+    connect(joinMsg(code));
+  }
+  $('rooms-btn').onclick = () => { renderSavedRooms(); $('rooms-dialog').showModal(); };
+  $('rooms-close').onclick = () => $('rooms-dialog').close();
+  $('rooms-new').onclick = () => { $('rooms-dialog').close(); goLobby(''); };
+  $('rooms-dialog').addEventListener('click', e => { if (e.target === $('rooms-dialog')) $('rooms-dialog').close(); });
+
+  // ---------- meeting (peer-to-peer voice and video) ----------
+  const ICE = { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] };
+  let call = null;
+  const canCall = () => !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.isSecureContext);
+
+  function renderMeet() {
+    if (!room) return;
+    const people = room.meeting || [];
+    $('meet-dot').classList.toggle('hidden', !people.length);
+    $('meet-note').classList.toggle('hidden', canCall());
+    $('meet-lobby').classList.toggle('hidden', !!call);
+    $('meet-call').classList.toggle('hidden', !call);
+    $('meet-status').textContent = people.length ? 'A meeting is in progress' : 'No meeting right now';
+    $('meet-people').textContent = people.length ? 'In the meeting: ' + people.map(p => p.name).join(', ') : 'Start one and your teammates can join from the Meeting page.';
+    $('meet-join').textContent = people.length ? 'Join meeting' : 'Start meeting';
+    if (call) {
+      const ids = new Set(people.map(p => p.id));
+      call.peers.forEach((e, id) => { if (!ids.has(id)) { try { e.pc.close(); } catch (x) {} call.peers.delete(id); removeTile(id); } });
+    }
+  }
+  function addTile(id, label, stream, local) {
+    let t = $('tile-' + id);
+    if (!t) {
+      t = el('div', { class: 'vtile', id: 'tile-' + id }, el('video', { autoplay: '', playsinline: '' }), el('span', { class: 'vname', text: label }));
+      $('meet-grid').append(t);
+    }
+    t.querySelector('.vname').textContent = label;
+    const v = t.querySelector('video');
+    v.muted = !!local;
+    v.srcObject = stream;
+    const p = v.play(); if (p && p.catch) p.catch(() => {});
+  }
+  function removeTile(id) { const t = $('tile-' + id); if (t) t.remove(); }
+
+  async function joinCall() {
+    if (call) return;
+    if (!canCall()) { showToast('Calls need a secure page. Open Huddle at http://localhost:3000 or use the https version.', 6000); return; }
+    let stream = null;
+    try { stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: true }); }
+    catch (e) {
+      try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); }
+      catch (e2) { showToast('Could not use your microphone or camera: ' + (e2.message || e2.name), 6000); return; }
+    }
+    call = { stream, screen: null, peers: new Map(), micOn: true, camOn: stream.getVideoTracks().length > 0, joined: false };
+    addTile('me', 'You', stream, true);
+    renderMeet(); updateCallButtons();
+    send({ type: 'meetJoin' });
+  }
+  function leaveCall(notify) {
+    if (!call) return;
+    const c = call;
+    call = null;
+    if (notify) send({ type: 'meetLeave' });
+    c.peers.forEach(e => { try { e.pc.close(); } catch (x) {} });
+    [c.stream, c.screen].forEach(s => { if (s) s.getTracks().forEach(t => t.stop()); });
+    $('meet-grid').textContent = '';
+    renderMeet();
+  }
+  function createPeer(id) {
+    const pc = new RTCPeerConnection(ICE);
+    const entry = { pc, queue: [], remoteSet: false };
+    call.peers.set(id, entry);
+    call.stream.getTracks().forEach(t => pc.addTrack(t, call.stream));
+    if (!call.stream.getVideoTracks().length) pc.addTransceiver('video', { direction: 'sendrecv' });
+    if (!call.stream.getAudioTracks().length) pc.addTransceiver('audio', { direction: 'recvonly' });
+    pc.onicecandidate = e => { if (e.candidate) send({ type: 'meetSignal', to: id, data: { candidate: e.candidate } }); };
+    pc.ontrack = e => addTile(id, memberName(id), e.streams[0] || new MediaStream([e.track]), false);
+    pc.onconnectionstatechange = () => { if (pc.connectionState === 'failed') showToast('Could not connect to ' + memberName(id) + '. A strict network may block calls.', 6000); };
+    return entry;
+  }
+  async function callPeer(id) {
+    if (!call) return;
+    const e = createPeer(id);
+    const offer = await e.pc.createOffer();
+    await e.pc.setLocalDescription(offer);
+    send({ type: 'meetSignal', to: id, data: { sdp: e.pc.localDescription } });
+  }
+  async function flushQueue(e) {
+    while (e.queue.length) { try { await e.pc.addIceCandidate(e.queue.shift()); } catch (x) {} }
+  }
+  async function onSignal(from, data) {
+    if (!call || !data) return;
+    let e = call.peers.get(from);
+    try {
+      if (data.sdp) {
+        if (data.sdp.type === 'offer') {
+          if (e) { try { e.pc.close(); } catch (x) {} call.peers.delete(from); }
+          e = createPeer(from);
+          await e.pc.setRemoteDescription(data.sdp);
+          e.remoteSet = true;
+          await flushQueue(e);
+          const ans = await e.pc.createAnswer();
+          await e.pc.setLocalDescription(ans);
+          send({ type: 'meetSignal', to: from, data: { sdp: e.pc.localDescription } });
+        } else if (e) {
+          await e.pc.setRemoteDescription(data.sdp);
+          e.remoteSet = true;
+          await flushQueue(e);
+        }
+      } else if (data.candidate && e) {
+        if (e.remoteSet) { try { await e.pc.addIceCandidate(data.candidate); } catch (x) {} } else e.queue.push(data.candidate);
+      }
+    } catch (x) { /* a broken negotiation just drops that connection */ }
+  }
+  function updateCallButtons() {
+    if (!call) return;
+    $('meet-mic').textContent = call.micOn ? 'Mute' : 'Unmute';
+    $('meet-cam').textContent = call.camOn ? 'Camera off' : 'Camera on';
+    $('meet-cam').disabled = !call.stream.getVideoTracks().length;
+    $('meet-share').textContent = call.screen ? 'Stop sharing' : 'Share screen';
+  }
+  function setVideoTrack(track) {
+    call.peers.forEach(e => {
+      const tr = e.pc.getTransceivers().find(t => t.receiver && t.receiver.track && t.receiver.track.kind === 'video');
+      if (tr && tr.sender) tr.sender.replaceTrack(track).catch(() => {});
+    });
+  }
+  function stopShare() {
+    if (!call || !call.screen) return;
+    call.screen.getTracks().forEach(t => t.stop());
+    call.screen = null;
+    setVideoTrack(call.stream.getVideoTracks()[0] || null);
+    addTile('me', 'You', call.stream, true);
+    updateCallButtons();
+  }
+  $('meet-join').onclick = joinCall;
+  $('meet-leave').onclick = () => leaveCall(true);
+  $('meet-mic').onclick = () => { if (!call) return; call.micOn = !call.micOn; call.stream.getAudioTracks().forEach(t => { t.enabled = call.micOn; }); updateCallButtons(); };
+  $('meet-cam').onclick = () => { if (!call) return; call.camOn = !call.camOn; call.stream.getVideoTracks().forEach(t => { t.enabled = call.camOn; }); updateCallButtons(); };
+  $('meet-share').onclick = async () => {
+    if (!call) return;
+    if (call.screen) { stopShare(); return; }
+    if (!navigator.mediaDevices.getDisplayMedia) { showToast('Your browser cannot share the screen.', 4000); return; }
+    try {
+      const s = await navigator.mediaDevices.getDisplayMedia({ video: true });
+      call.screen = s;
+      const track = s.getVideoTracks()[0];
+      track.onended = stopShare;
+      setVideoTrack(track);
+      addTile('me', 'You (screen)', s, true);
+      updateCallButtons();
+    } catch (e) { showToast('Screen sharing was cancelled.', 3000); }
+  };
+  window.addEventListener('beforeunload', () => { if (call) send({ type: 'meetLeave' }); });
+
+  // ---------- startup ----------
+  if (location.protocol === 'file:') {
+    $('lobby-error').textContent = '';
+  }
+  renderSavedRooms();
+  const last = SS.getItem('tr_lastRoom'), savedName = SS.getItem('tr_sname');
+  if (last && savedName) connect(joinMsg(last));
+})();
+</script>
+</body>
+</html>
